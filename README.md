@@ -4,7 +4,7 @@ Speaker Bridge connects classic Bluetooth speakers to a Sendspin server. It is a
 
 ## Install in Home Assistant OS
 
-Add `https://github.com/wardmatter/sendspin-speaker-bridge` as an app repository in Home Assistant, install **Speaker Bridge**, and start it. The image supports AMD64 and ARM64. The app has its own data directory and uses Home Assistant Ingress authentication. Its first speaker port defaults to 9328.
+Add `https://github.com/wardmatter/sendspin-speaker-bridge` as an app repository in Home Assistant, install **Speaker Bridge**, and start it. Home Assistant builds the app from the corresponding source tag on first install. AMD64 and ARM64 are supported. The app has its own data directory and uses Home Assistant Ingress authentication. Its first speaker port defaults to 9328.
 
 Open the app, choose **Add a speaker**, put the speaker in pairing mode, and select the discovered speaker. After it pairs, save its name. The speaker card reports when the Bluetooth audio output is ready. The Sendspin server is discovered automatically by default and can be set in **Bridge settings**.
 

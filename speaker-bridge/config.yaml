@@ -4,7 +4,6 @@ version: "0.1.0"
 slug: speaker_bridge
 description: Connect Bluetooth speakers to Sendspin with a guided setup.
 url: https://github.com/wardmatter/sendspin-speaker-bridge
-image: ghcr.io/wardmatter/sendspin-speaker-bridge
 arch:
   - amd64
   - aarch64
