@@ -67,16 +67,13 @@ def test_manager_starts_with_has_ever_paired_false(bt_manager_with_host):
     assert mgr._has_ever_paired_since_start is False
 
 
-def test_purge_stale_bluez_entry_sets_never_paired(bt_manager_with_host):
+def test_reporting_missing_pairing_sets_never_paired(bt_manager_with_host):
     """When BlueZ has no record after the threshold of unknown observations,
-    the purge path must surface `never_paired=True` to the host status so the
+    the report must surface `never_paired=True` to the host status so the
     recovery banner can switch from "is disconnected" to "has never been paired"
     (#260)."""
     mgr, posted = bt_manager_with_host
-    # Stub subprocess so the bluetoothctl cleanup is a no-op without raising
-    with patch("subprocess.run") as run_mock:
-        run_mock.return_value = SimpleNamespace(returncode=0, stdout="", stderr="")
-        mgr._purge_stale_bluez_entry()
+    mgr._report_missing_pairing()
 
     # The host.update_status payload should now carry never_paired=True
     # alongside the existing last_error / last_error_at fields.
@@ -109,7 +106,7 @@ def test_apply_connected_state_true_clears_never_paired(bt_manager_with_host):
     assert clearing_updates[-1].get("never_paired_since") is None
 
 
-def test_purge_preserves_first_never_paired_since_across_cycles(bt_manager_with_host):
+def test_reporting_missing_pairing_preserves_first_timestamp(bt_manager_with_host):
     """Copilot review on PR #290: `never_paired_since` must record the FIRST
     purge timestamp, not the most recent one. Diagnostics need to know how
     long the device has been in the never-paired state, which is lost if
@@ -117,7 +114,7 @@ def test_purge_preserves_first_never_paired_since_across_cycles(bt_manager_with_
     mgr, posted = bt_manager_with_host
     with patch("subprocess.run") as run_mock:
         run_mock.return_value = SimpleNamespace(returncode=0, stdout="", stderr="")
-        mgr._purge_stale_bluez_entry()
+        mgr._report_missing_pairing()
     first_since = next(u["never_paired_since"] for u in posted if "never_paired_since" in u)
     assert first_since, "first purge must set never_paired_since"
 
@@ -128,7 +125,7 @@ def test_purge_preserves_first_never_paired_since_across_cycles(bt_manager_with_
     posted.clear()
     with patch("subprocess.run") as run_mock:
         run_mock.return_value = SimpleNamespace(returncode=0, stdout="", stderr="")
-        mgr._purge_stale_bluez_entry()
+        mgr._report_missing_pairing()
     second_since = next(u["never_paired_since"] for u in posted if "never_paired_since" in u)
     assert second_since == first_since, (
         f"second purge overwrote never_paired_since: first={first_since!r}, second={second_since!r}"

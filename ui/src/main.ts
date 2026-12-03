@@ -12,9 +12,16 @@ app.use(createPinia())
 app.use(router)
 app.use(i18n)
 // An expired session answers 401: back to the sign-in page.
+let checkingSession = false
 setUnauthorizedHandler(() => {
-  useAuthStore().authenticated = false
-  if (router.currentRoute.value.name !== 'login') void router.push({ name: 'login' })
+  if (checkingSession) return
+  checkingSession = true
+  const auth = useAuthStore()
+  void auth.checkAuth().then(() => {
+    if (!auth.authenticated && router.currentRoute.value.name !== 'login') {
+      return router.push({ name: 'login' })
+    }
+  }).finally(() => { checkingSession = false })
 })
 
 void bootLocale().finally(() => app.mount('#app'))

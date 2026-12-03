@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import threading
-import time
 from collections.abc import Callable
 from typing import Any
 
@@ -60,14 +59,12 @@ def _sync_ha_options_later() -> None:
 
 
 def reconnect(device_id: str) -> Job:
-    """Disconnect and connect again without re-pairing."""
+    """Connect if offline, without interrupting an existing link."""
     client = find_client(device_id)
     bt = _bt_manager(client)
     lease = _lease(f"reconnect {client.player_name}", bt_manager=bt)
 
     def _work(_ctx: JobContext):
-        bt.disconnect_device()
-        time.sleep(1)
         return {"connected": bool(bt.connect_device())}
 
     return start_leased_job("device.reconnect", _work, lease=lease, subject=device_id)

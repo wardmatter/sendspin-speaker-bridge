@@ -1,0 +1,41 @@
+---
+name: Speaker Bridge
+version: "0.1.0"
+slug: speaker_bridge
+description: Connect Bluetooth speakers to Sendspin with a guided setup.
+url: https://github.com/wardmatter/sendspin-speaker-bridge
+image: ghcr.io/wardmatter/sendspin-speaker-bridge
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: manual
+host_network: true
+host_dbus: true
+privileged:
+  - NET_ADMIN
+  - NET_RAW
+hassio_api: true
+hassio_role: default
+homeassistant_api: true
+auth_api: true
+audio: true
+init: false
+ingress: true
+ingress_port: 0
+panel_icon: mdi:speaker
+panel_admin: true
+stage: experimental
+options:
+  bridge_name: Speaker Bridge
+  sendspin_server: auto
+  sendspin_port: 8927
+  base_listen_port: 9328
+  log_level: info
+schema:
+  bridge_name: str
+  sendspin_server: str
+  sendspin_port: port
+  base_listen_port: port
+  log_level: list(info|debug)
+  ha_core_url: url?

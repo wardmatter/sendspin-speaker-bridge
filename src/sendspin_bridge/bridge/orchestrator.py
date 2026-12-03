@@ -433,31 +433,16 @@ class BridgeOrchestrator:
         prefer_sbc = bool(config.get("PREFER_SBC_CODEC", False))
         if prefer_sbc:
             logger.info("PREFER_SBC_CODEC: enabled — will request SBC codec after BT connect")
-        bt_check_interval = int(config.get("BT_CHECK_INTERVAL", 10))
-        bt_max_reconnect_fails = int(config.get("BT_MAX_RECONNECT_FAILS", 0))
-        bt_churn_threshold = int(config.get("BT_CHURN_THRESHOLD", 0))
-        bt_churn_window = float(config.get("BT_CHURN_WINDOW", 300.0))
-        if bt_churn_threshold > 0:
-            logger.info("BT churn isolation: enabled (threshold=%d in %.0fs)", bt_churn_threshold, bt_churn_window)
-        enable_a2dp_sink_recovery_dance = bool(config.get("EXPERIMENTAL_A2DP_SINK_RECOVERY_DANCE", False))
-        enable_pa_module_reload = bool(config.get("EXPERIMENTAL_PA_MODULE_RELOAD", False))
-        enable_adapter_auto_recovery = bool(config.get("EXPERIMENTAL_ADAPTER_AUTO_RECOVERY", False))
-        # RSSI badge default is True since v2.64.0 (was opt-in / experimental
-        # earlier).  ``config_migration`` migrates the legacy
-        # ``EXPERIMENTAL_RSSI_BADGE`` key to ``RSSI_BADGE`` on load, so by the
-        # time we read it the value is under the new name.  Default ``True``
-        # here matches the schema default and applies to fresh configs.
-        enable_rssi_badge = bool(config.get("RSSI_BADGE", True))
-        if enable_a2dp_sink_recovery_dance:
-            logger.info("EXPERIMENTAL: A2DP sink recovery dance enabled")
-        if enable_pa_module_reload:
-            logger.info("EXPERIMENTAL: PulseAudio module-bluez5-discover reload enabled")
-        if enable_rssi_badge:
-            logger.info("Live RSSI badge enabled — refreshing every 5 s via mgmt opcode 0x0031")
-        if enable_adapter_auto_recovery:
-            logger.info(
-                "EXPERIMENTAL: adapter auto-recovery enabled — bluetooth-auto-recovery ladder will run at reconnect-fail threshold",
-            )
+        # Manage an established link passively. Background work must not
+        # reset shared hardware or drop a working link to repair audio.
+        bt_check_interval = max(10, int(config.get("BT_CHECK_INTERVAL") or 15))
+        bt_max_reconnect_fails = 0
+        bt_churn_threshold = 0
+        bt_churn_window = 300.0
+        enable_a2dp_sink_recovery_dance = False
+        enable_pa_module_reload = False
+        enable_adapter_auto_recovery = False
+        enable_rssi_badge = False
 
         tz = os.getenv("TZ", config.get("TZ", "UTC"))
         os.environ["TZ"] = tz
@@ -540,13 +525,6 @@ class BridgeOrchestrator:
         self.lifecycle_state.publish_clients(clients)
         server = await serve_api(factory(), port)
         self._api_server = server
-        if app_factory is None:  # the real bridge (not a test app): the phone capture page over HTTPS too
-            try:
-                from sendspin_bridge.sync_tuning.capture_https import serve_capture_https
-
-                await serve_capture_https()
-            except Exception:
-                logger.warning("Sync capture HTTPS server could not start", exc_info=True)
         return server
 
     async def _stop_suspend_probe(self) -> None:
@@ -654,10 +632,6 @@ class BridgeOrchestrator:
         if hci_monitor is not None:
             await hci_monitor.stop()
 
-        with contextlib.suppress(Exception):
-            from sendspin_bridge.sync_tuning.capture_https import stop_capture_https
-
-            await stop_capture_https()
         api_server = getattr(self, "_api_server", None)
         if api_server is not None:
             api_server.should_exit = True

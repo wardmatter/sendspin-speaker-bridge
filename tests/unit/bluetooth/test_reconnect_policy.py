@@ -51,19 +51,19 @@ def _policy(clock, **kwargs):
 # ── backoff ──────────────────────────────────────────────────────────────
 
 
-def test_first_three_attempts_use_the_check_interval(clock):
+def test_early_retries_back_off_immediately(clock):
     policy = _policy(clock)
 
     assert policy.delay_for(1) == 10
-    assert policy.delay_for(2) == 10
-    assert policy.delay_for(3) == 10
+    assert policy.delay_for(2) == 20
+    assert policy.delay_for(3) == 40
 
 
-def test_backoff_doubles_after_the_third_attempt(clock):
+def test_backoff_continues_to_double(clock):
     policy = _policy(clock)
 
-    assert policy.delay_for(4) == 20
-    assert policy.delay_for(5) == 40
+    assert policy.delay_for(4) == 80
+    assert policy.delay_for(5) == 160
 
 
 def test_backoff_is_capped_at_five_minutes(clock):

@@ -108,12 +108,13 @@ class ReconnectPolicy:
     def delay_for(self, attempt: int) -> float:
         """Seconds to wait before the next attempt.
 
-        Attempts 1–3 use the poll interval; it doubles from there, capped at
+        The delay doubles from the first retry and is capped at
         :data:`MAX_RECONNECT_DELAY_S`.  The point is to stop hammering the
         radio — and disrupting other speakers on the same controller — for a
         speaker that is simply switched off.
         """
-        return min(self.check_interval * (2 ** max(0, attempt - 3)), MAX_RECONNECT_DELAY_S)
+        exponent = min(10, max(0, attempt - 1))
+        return min(self.check_interval * (2 ** exponent), MAX_RECONNECT_DELAY_S)
 
     # -- churn window --------------------------------------------------
 

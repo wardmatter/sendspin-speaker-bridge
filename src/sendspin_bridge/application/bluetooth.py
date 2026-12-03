@@ -19,15 +19,15 @@ from sendspin_bridge.application.errors import UseCaseError, normalize_adapter, 
 from sendspin_bridge.application.jobs import Job, JobContext, jobs
 from sendspin_bridge.bluetooth.adapter_map import hci_for
 from sendspin_bridge.bluetooth.adapter_session import AdapterHandle, Lease, bt_executor
-from sendspin_bridge.bluetooth.bluez import Adapter, Outcome, get_bluez
+from sendspin_bridge.bluetooth.bluez import Adapter, DeviceInfo, Outcome, get_bluez
 from sendspin_bridge.bluetooth.controller import get_controller
 from sendspin_bridge.bluetooth.pairing import PairOptions, PairSession, PairTimings
+from sendspin_bridge.bluetooth.uuids import A2DP_SINK_UUID
 from sendspin_bridge.config import load_config
 from sendspin_bridge.config.players import device_entries, find_player_by_mac, player_id_for_mac
 from sendspin_bridge.services.bluetooth import (
     COMMON_BT_PAIR_PINS,
     build_hci_map,
-    classify_audio_capability,
     get_adapter_alias,
     list_bt_adapters,
 )
@@ -255,34 +255,46 @@ def _resolve_unnamed_devices(all_macs: set[str], names: dict[str, str]) -> None:
             names[entry.mac] = entry.name
 
 
-def _enrich_scan_device(mac: str, names: dict[str, str], audio_only: bool = True) -> tuple[dict | None, str | None]:
-    """Return ``(device_info_or_None, drop_reason_or_None)``.
+# Class of Device minor values assigned to common audio playback devices.
+# Some speakers, including WUYIWU A177, advertise the headset class before SDP.
+_SPEAKER_CLASSES = frozenset({1, 2, 5, 6, 7, 8, 10, 15})
 
-    ``device_info`` is ``None`` when the device was filtered out by
-    ``audio_only``; ``drop_reason`` is populated in that case so the caller
-    can aggregate scan reject stats for support diagnostics.
-    """
+
+def _classify_speaker(info: DeviceInfo) -> tuple[bool, str]:
+    if info.outcome is not Outcome.OK or not info.present:
+        return False, "device_info_unavailable"
+    if A2DP_SINK_UUID in info.text.lower():
+        return True, "a2dp_sink"
+    match = re.search(r"\bClass:\s+(0x[0-9A-Fa-f]+)", info.text)
+    if match:
+        device_class = int(match.group(1), 16)
+        major = (device_class >> 8) & 0x1F
+        minor = (device_class >> 2) & 0x3F
+        if major == 4 and minor in _SPEAKER_CLASSES:
+            return True, "audio_output_class"
+    return False, "unverified_audio_output"
+
+
+def _enrich_scan_device(
+    mac: str,
+    names: dict[str, str],
+    audio_only: bool = True,
+    *,
+    snapshot: DeviceInfo | None = None,
+    adapter: str = "",
+) -> tuple[dict | None, str | None]:
+    """Keep playback-class or A2DP devices, using facts captured during discovery."""
     if not validate_mac(mac):
-        return {"mac": mac, "name": mac, "audio_capable": True}, None
-    info = get_bluez().device_info(mac, timeout=4.0)
-    if info.outcome is not Outcome.OK:
-        # Legacy contract: never drop a scannable speaker on the strength of
-        # an info block the command itself reported as failed — a non-zero
-        # exit can still leave a partial block behind.
-        return {"mac": mac, "name": names.get(mac, mac), "audio_capable": True}, None
-    if mac not in names and info.name and not re.match(r"^[0-9A-Fa-f]{2}[-:]", info.name):
-        names[mac] = info.name
-    audio_capable, reason = classify_audio_capability(info)
+        return None, "invalid_address"
+    ref = Adapter.select(adapter) if adapter else Adapter.DEFAULT
+    info = snapshot if snapshot is not None else get_bluez().device_info(mac, ref, timeout=4.0)
+    name = names.get(mac) or info.name or mac
+    audio_capable, reason = _classify_speaker(info)
     if audio_only and not audio_capable:
-        logger.info(
-            "BT scan filter dropped %s (name=%s, reason=%s)",
-            mac,
-            names.get(mac, ""),
-            reason,
-        )
+        logger.debug("BT scan skipped %s (name=%s, reason=%s)", mac, name, reason)
         return None, reason
     info_rssi = info.rssi
-    device_info: dict = {"mac": mac, "name": names.get(mac, mac), "audio_capable": audio_capable}
+    device_info: dict = {"mac": mac, "name": name, "audio_capable": audio_capable}
     if info_rssi is not None:
         device_info["rssi_dbm"] = info_rssi
     return device_info, None
@@ -669,16 +681,23 @@ def _scan(adapter: str, audio_only: bool) -> dict[str, Any]:
     if discovery_errors:
         logger.warning("BT scan: adapter refused to start discovery (%s)", "; ".join(discovery_errors))
     all_macs = set(transcript.seen_macs) | set(transcript.active_macs)
-    if len(all_macs) > _MAX_SCAN_RESULTS:
-        logger.warning("BT scan found %d devices, capping to %d", len(all_macs), _MAX_SCAN_RESULTS)
-        all_macs = set(list(all_macs)[:_MAX_SCAN_RESULTS])
     _resolve_unnamed_devices(all_macs, names)
 
     devices: list[dict] = []
     dropped: dict[str, int] = {}
     if all_macs:
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-            futures = {pool.submit(_enrich_scan_device, mac, names, audio_only): mac for mac in all_macs}
+            futures = {
+                pool.submit(
+                    _enrich_scan_device,
+                    mac,
+                    names,
+                    audio_only,
+                    snapshot=transcript.device_infos.get(mac),
+                    adapter=transcript.device_adapter.get(mac, ""),
+                )
+                for mac in all_macs
+            }
             for fut in concurrent.futures.as_completed(futures):
                 device, drop_reason = fut.result()
                 if device is not None:
@@ -692,7 +711,16 @@ def _scan(adapter: str, audio_only: bool) -> dict[str, Any]:
         scan_rssi = transcript.rssi_by_mac.get(d["mac"])
         d["rssi_dbm"] = scan_rssi if scan_rssi is not None else d.get("rssi_dbm")
     _annotate_scan_conflicts(devices)
-    devices.sort(key=lambda d: (d["name"] == d["mac"], d["name"]))
+    devices.sort(
+        key=lambda d: (
+            not d["audio_capable"],
+            d.get("rssi_dbm") is None,
+            -(d.get("rssi_dbm") or 0),
+            d["name"].casefold(),
+            d["mac"],
+        )
+    )
+    devices = devices[:_MAX_SCAN_RESULTS]
     if discovery_errors and not devices:
         # Nothing found *and* discovery never started: say why, instead of "no devices".
         raise UseCaseError(502, "discovery_refused", _describe_discovery_refusal(discovery_errors))

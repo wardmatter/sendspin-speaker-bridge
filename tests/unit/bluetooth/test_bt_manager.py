@@ -736,7 +736,7 @@ def test_connect_device_aborts_when_release_cancels_active_reconnect(bt_manager,
     ):
         assert bt_manager.connect_device() is False
 
-    disconnect_device.assert_called_once()
+    disconnect_device.assert_not_called()
 
 
 def test_is_device_paired_returns_none_when_device_not_available(bt_manager, installed_bluez, caplog):
@@ -966,35 +966,17 @@ def test_pair_device_clears_stale_agent_before_pairing(bt_manager, installed_blu
     assert cleanup.at < spawn_at, "the cleanup must run before the pair session spawns"
 
 
-def test_connect_device_clears_stale_bluez_entry_after_repeated_unknown_pairing(bt_manager, installed_bluez):
-    """After K consecutive failed reconnects where BlueZ has no device object,
-    purge the stale cache entry so the next cycle can trigger pair_device.
-
-    KALLSUP-class issue (#162): some speakers leave BlueZ with no current device
-    object after disconnect. is_device_paired() returns None, connect fails,
-    monitor loops forever logging `Failed to connect (not connected after 5
-    status checks)`. Forcing `bluetoothctl remove {mac}` lets the next reconnect
-    see paired==False and escalate to pair_device (which now has #162 cleanups).
-    """
-
-    def _remove_commands():
-        return [c for c in installed_bluez.commands if c.verb == "remove" and bt_manager.mac_address in c.script]
-
+def test_failed_reconnect_reports_missing_pairing_without_forgetting_the_bond(bt_manager, installed_bluez):
     with (
         patch.object(bt_manager, "is_device_connected", return_value=False),
         patch.object(bt_manager, "is_device_paired", return_value=None),
         patch.object(bt_manager, "_wait_with_cancel", return_value=True),
+        patch.object(bt_manager, "_report_missing_pairing") as report,
     ):
-        for _ in range(2):
-            bt_manager.connect_device()
-
-        assert _remove_commands() == [], (
-            f"Stale-cache cleanup must not trigger before threshold; got {_remove_commands()!r}"
-        )
-
-        bt_manager.connect_device()
-
-        assert _remove_commands(), "Expected `remove {mac}` cleanup once paired-unknown count reached threshold"
+        for _ in range(3):
+            assert not bt_manager.connect_device()
+    report.assert_called_once()
+    assert not any(command.verb == "remove" for command in installed_bluez.commands)
 
 
 def test_connect_device_resets_paired_unknown_count_on_success(bt_manager):
@@ -1326,10 +1308,9 @@ def test_disconnect_device_false_on_transport_failure(bt_manager, installed_blue
     assert bt_manager.connected is True  # state untouched on failure
 
 
-def test_purge_stale_bluez_entry_removes_device(bt_manager, installed_bluez):
-    """The #162 stale-entry purge issues a scoped ``remove``."""
-    bt_manager._purge_stale_bluez_entry()
-    assert any(c.verb == "remove" and "AA:BB:CC:DD:EE:FF" in c.script for c in installed_bluez.commands)
+def test_reporting_missing_pairing_preserves_bond(bt_manager, installed_bluez):
+    bt_manager._report_missing_pairing()
+    assert not any(c.verb == "remove" for c in installed_bluez.commands)
 
 
 def test_is_device_connected_falls_back_to_the_transport_when_dbus_raises(bt_manager):
@@ -1350,20 +1331,20 @@ def test_is_device_connected_falls_back_to_the_transport_when_dbus_raises(bt_man
 # ---------------------------------------------------------------------------
 
 
-def test_reconnect_delay_first_three_attempts_use_check_interval(bt_manager):
-    """Attempts 1-3 should use check_interval without escalation."""
+def test_reconnect_delay_backs_off_from_the_first_retry(bt_manager):
+    """The first attempt uses check_interval; subsequent retries slow down."""
     bt_manager.check_interval = 10
     assert bt_manager._reconnect_delay(1) == 10
-    assert bt_manager._reconnect_delay(2) == 10
-    assert bt_manager._reconnect_delay(3) == 10
+    assert bt_manager._reconnect_delay(2) == 20
+    assert bt_manager._reconnect_delay(3) == 40
 
 
-def test_reconnect_delay_doubles_after_third_attempt(bt_manager):
+def test_reconnect_delay_doubles_until_the_cap(bt_manager):
     """Attempts 4+ should double the delay each time."""
     bt_manager.check_interval = 10
-    assert bt_manager._reconnect_delay(4) == 20  # 10 * 2^1
-    assert bt_manager._reconnect_delay(5) == 40  # 10 * 2^2
-    assert bt_manager._reconnect_delay(6) == 80  # 10 * 2^3
+    assert bt_manager._reconnect_delay(4) == 80
+    assert bt_manager._reconnect_delay(5) == 160
+    assert bt_manager._reconnect_delay(6) == 300
 
 
 def test_reconnect_delay_capped_at_max(bt_manager):

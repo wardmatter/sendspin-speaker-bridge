@@ -61,6 +61,7 @@ _DEVICE_FILTERS = {"": None, "Paired": "Paired", "Bonded": "Bonded", "Trusted": 
 
 #: How long a question waits for the bus — the bluetoothctl query tier.
 _QUERY_TIMEOUT_S = float(Deadline.QUERY)
+_DIRECT_PAIR_LOOKUP_TIMEOUT_S = 8.0
 
 #: How long a verb waits for the bus before calling itself unanswered.  The
 #: same tier the bluetoothctl transport gives a mutating verb, so a caller
@@ -230,13 +231,15 @@ class DbusController:
             started.append(interface)
         try:
             await asyncio.sleep(window_s)
+            # BlueZ invalidates RSSI when the final discovery session stops.
+            # Capture the device properties while our session is still running.
+            after = await self._objects() or objects
         finally:
             for interface in started:
                 try:
                     await interface.call_stop_discovery()
                 except Exception as exc:
                     logger.debug("StopDiscovery failed: %s", exc)
-        after = await self._objects() or objects
         return scan_from_objects(after, paths, before=objects, errors=tuple(errors))
 
     # -- pairing's steps ---------------------------------------------------
@@ -254,7 +257,10 @@ class DbusController:
         ``"found"``, ``"absent"`` (the window closed first), ``"cancelled"``,
         or ``None`` when the bus could not be asked.
         """
-        return self._ask(self._discover_device(mac, adapter, window_s, cancel), window_s + _QUERY_TIMEOUT_S)
+        return self._ask(
+            self._discover_device(mac, adapter, window_s, cancel),
+            window_s + _QUERY_TIMEOUT_S + _DIRECT_PAIR_LOOKUP_TIMEOUT_S,
+        )
 
     async def _discover_device(
         self, mac: str, adapter: Adapter, window_s: float, cancel: Callable[[], bool] | None
@@ -291,6 +297,25 @@ class DbusController:
                 await interface.call_stop_discovery()
             except Exception as exc:
                 logger.debug("StopDiscovery failed: %s", exc)
+        if result != "absent" or (cancel is not None and cancel()):
+            return result
+        # A user-selected BR/EDR speaker can cease responding to general
+        # inquiry before the pair job starts. Where BlueZ supports it, page
+        # the selected address to re-create its Device1 on this controller.
+        connect_device = getattr(interface, "call_connect_device", None)
+        if connect_device is not None:
+            try:
+                await asyncio.wait_for(
+                    connect_device({"Address": _string_variant(mac)}),
+                    timeout=_DIRECT_PAIR_LOOKUP_TIMEOUT_S,
+                )
+            except Exception as exc:
+                logger.debug("Direct lookup for %s failed: %s", mac, exc)
+            if cancel is not None and cancel():
+                return "cancelled"
+            current = await self._objects()
+            if current is not None and self._device_path(current, mac, adapter) is not None:
+                return "found"
         return result
 
     def pair(self, mac: str, adapter: Adapter = Adapter.DEFAULT, *, timeout: float | None = None) -> VerbResult:
@@ -832,6 +857,7 @@ def scan_from_objects(
     device_adapter: dict[str, str] = {}
     active: set[str] = set()
     rssi_by_mac: dict[str, int] = {}
+    device_infos: dict[str, DeviceInfo] = {}
     for adapter_path in adapter_paths:
         adapter_mac = str(_unwrap(objects.get(adapter_path, {}).get(ADAPTER_INTERFACE, {}).get("Address")) or "")
         for path in sorted(objects):
@@ -847,7 +873,9 @@ def scan_from_objects(
             if rssi is None and not new:
                 continue
             seen.add(mac)
-            device_adapter.setdefault(mac, adapter_mac.upper())
+            if mac not in device_adapter:
+                device_adapter[mac] = adapter_mac.upper()
+                device_infos[mac] = device_info_from_properties(mac, device)
             name = _display_name(device)
             if name:
                 names[mac] = name
@@ -861,4 +889,5 @@ def scan_from_objects(
         active_macs=frozenset(active),
         rssi_by_mac=rssi_by_mac,
         discovery_errors=errors,
+        device_infos=device_infos,
     )

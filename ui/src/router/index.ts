@@ -19,49 +19,20 @@ const router = createRouter({
     {
       path: '/',
       name: 'home',
-      meta: { title: 'nav.home' },
-      component: () => import('@/views/HomeView.vue'),
+      component: () => import('@/views/SpeakerHome.vue'),
     },
-    {
-      path: '/groups',
-      name: 'groups',
-      meta: { title: 'nav.groups' },
-      component: () => import('@/views/GroupsView.vue'),
-    },
-    {
-      path: '/sync/:groupId',
-      name: 'sync',
-      meta: { title: 'nav.sync' },
-      component: () => import('@/views/SyncView.vue'),
-    },
-    {
-      path: '/config',
-      name: 'config',
-      meta: { title: 'nav.settings' },
-      component: () => import('@/views/ConfigView.vue'),
-    },
-    {
-      path: '/diagnostics',
-      name: 'diagnostics',
-      meta: { title: 'nav.diagnostics' },
-      component: () => import('@/views/DiagnosticsView.vue'),
-    },
-    {
-      path: '/hardware',
-      name: 'hardware',
-      meta: { title: 'nav.hardware' },
-      component: () => import('@/views/HardwareView.vue'),
-    },
-    // Earlier addresses (bookmarks, the HA panel) keep working.
-    { path: '/devices', redirect: '/' },
-    { path: '/ma', redirect: '/groups' },
-    { path: '/settings', redirect: '/config' },
     {
       path: '/login',
       name: 'login',
       component: () => import('@/views/LoginView.vue'),
-      meta: { hideNav: true },
     },
+    // Legacy deep links remain valid, but each leads to the one control surface.
+    { path: '/groups', name: 'groups', redirect: '/' },
+    { path: '/sync/:groupId', name: 'sync', redirect: '/' },
+    { path: '/config', name: 'config', alias: '/settings', redirect: '/' },
+    { path: '/diagnostics', name: 'diagnostics', redirect: '/' },
+    { path: '/hardware', name: 'hardware', redirect: '/' },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
@@ -72,6 +43,12 @@ router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (!sessionChecked) {
     await auth.checkAuth()
+    if (auth.haAddon && !auth.authenticated) {
+      // The add-on panel can mount ahead of its freshly created ingress
+      // session. Verify again before showing a second sign-in prompt.
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      await auth.checkAuth()
+    }
     sessionChecked = true
   }
   const needsSignIn = auth.authEnabled && !auth.authenticated

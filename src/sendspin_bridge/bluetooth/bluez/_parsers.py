@@ -222,6 +222,7 @@ class ScanTranscript:
     active_macs: frozenset[str] = frozenset()
     rssi_by_mac: dict[str, int] = field(default_factory=dict)
     discovery_errors: tuple[str, ...] = ()
+    device_infos: dict[str, DeviceInfo] = field(default_factory=dict)
 
 
 def parse_version(stdout: str) -> str:

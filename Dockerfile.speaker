@@ -1,0 +1,17 @@
+FROM --platform=$BUILDPLATFORM node:22.20.0-slim AS web
+WORKDIR /ui
+COPY ui/package.json ui/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY ui/ ./
+RUN npm run build
+
+# Reuse the pinned upstream runtime, including its audio libraries and HA OS
+# service entry point. The fork's Python package and web build replace the app.
+FROM ghcr.io/trudenboy/sendspin-bt-bridge:3.2.0-beta.27
+LABEL org.opencontainers.image.source="https://github.com/wardmatter/sendspin-speaker-bridge"
+LABEL org.opencontainers.image.title="Speaker Bridge"
+RUN rm -rf /usr/local/lib/python3.13/site-packages/sendspin_bridge/spa
+COPY src/sendspin_bridge/ /usr/local/lib/python3.13/site-packages/sendspin_bridge/
+COPY --from=web /ui/dist/ /usr/local/lib/python3.13/site-packages/sendspin_bridge/spa/
+COPY VERSION /app/VERSION
+COPY entrypoint.sh /app/entrypoint.sh

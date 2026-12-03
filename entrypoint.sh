@@ -384,6 +384,10 @@ _exec_sendspin_client() {
 # Translate it to /data/config.json so the rest of the startup is uniform.
 if [ -f /data/options.json ]; then
     echo "HA Addon mode detected — reading /data/options.json"
+    if [ -z "${HA_CORE_URL:-}" ]; then
+        HA_CORE_URL=$(python3 -c 'import json; from pathlib import Path; print(json.loads(Path("/data/options.json").read_text()).get("ha_core_url") or "http://127.0.0.1")')
+        export HA_CORE_URL
+    fi
     export CONFIG_DIR=/data
     python3 /app/scripts/translate_ha_config.py
 fi

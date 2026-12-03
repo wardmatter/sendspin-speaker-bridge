@@ -58,7 +58,9 @@ const sessionMiddleware: Middleware = {
     return request
   },
   onResponse({ response }) {
-    if (response.status === 401) onUnauthorized?.()
+    if (response.status === 401 && !new URL(response.url, window.location.origin).pathname.endsWith('/api/v1/auth/session')) {
+      onUnauthorized?.()
+    }
     return response
   },
 }

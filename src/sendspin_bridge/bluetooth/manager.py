@@ -516,17 +516,8 @@ class BluetoothManager:
             time.sleep(min(step, remaining))
 
     def _abort_connect_if_cancelled(self) -> bool:
-        """Abort a connect attempt and disconnect if release landed mid-flight."""
-        if not self._reconnect_cancelled():
-            return False
-        logger.info("[%s] Reconnect cancelled — aborting active connect attempt", self.device_name)
-        try:
-            if self.is_device_connected():
-                self.disconnect_device()
-        except Exception as exc:
-            logger.debug("[%s] Disconnect during reconnect cancellation failed: %s", self.device_name, exc)
-        self._apply_connected_state(False)
-        return True
+        """Stop background work without resetting an established link."""
+        return self._reconnect_cancelled()
 
     def _detect_default_adapter_mac(self) -> str:
         """Return the MAC of the default Bluetooth controller, or empty string."""
@@ -952,20 +943,14 @@ class BluetoothManager:
 
         logger.info("Connecting to %s...", self.mac_address)
 
-        # Ensure paired and trusted (pair_device also runs trust)
         self.paired = self.is_device_paired()
         if self.paired is False:
-            logger.info("Device not paired, attempting to pair...")
-            if not self.pair_device():
-                return False
-            # #263 — pair_device() succeeded, so BlueZ now has a record for this
-            # MAC even if the immediate connect-check below times out. Clear
-            # never_paired here so the recovery banner doesn't stay on
-            # "has never been paired" for the gap between pair-success and
-            # the next observed Connected=True transition.
-            self._clear_never_paired_evidence()
-        elif self.paired is None:
-            logger.info("Pairing state unknown, trying to reconnect before re-pairing")
+            # Pairing is a deliberate UI action. A recovery poll must not
+            # create a new bond or take over a speaker in pairing mode.
+            self._report_missing_pairing()
+            return False
+        if self.paired is None:
+            logger.info("Pairing state unknown, trying to reconnect without changing the bond")
         if self._abort_connect_if_cancelled():
             return False
 
@@ -1057,30 +1042,13 @@ class BluetoothManager:
         if self.paired is None:
             self._paired_unknown_count += 1
             if self._paired_unknown_count >= _PAIRED_UNKNOWN_THRESHOLD:
-                self._purge_stale_bluez_entry()
+                self._report_missing_pairing()
                 self._paired_unknown_count = 0
         return False
 
-    def _purge_stale_bluez_entry(self) -> None:
-        """Force-remove a stale BlueZ device entry so the next reconnect can re-pair.
-
-        Called from connect_device() after _PAIRED_UNKNOWN_THRESHOLD consecutive
-        failed attempts where BlueZ has no current device object. Without this
-        the monitor loop spins on `Failed to connect` forever (#162). Surfacing
-        an actionable status lets the operator know the device must be in
-        pairing mode for the next attempt to succeed.
-        """
-        logger.warning(
-            "[%s] BlueZ has no record of %s after %d failed attempts — purging "
-            "stale cache entry. Put device in pairing mode to re-pair.",
-            self.device_name,
-            self.mac_address,
-            _PAIRED_UNKNOWN_THRESHOLD,
-        )
-        try:
-            self._adapter_handle.verbs.remove(self.mac_address, self._bluez_adapter())
-        except Exception as e:  # defensive — the transport reports via Outcome
-            logger.debug("[%s] Stale BlueZ purge failed (non-fatal): %s", self.device_name, e)
+    def _report_missing_pairing(self) -> None:
+        """Surface missing or unreachable pairing without deleting the bond."""
+        logger.info("[%s] No usable pairing record for %s", self.device_name, self.mac_address)
         if self.host:
             try:
                 now_iso = datetime.now(tz=UTC).isoformat()

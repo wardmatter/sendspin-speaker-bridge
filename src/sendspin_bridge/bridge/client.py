@@ -1214,13 +1214,15 @@ class SendspinClient:
     @property
     def _idle_machine(self) -> IdleMachine:
         """The idle decisions for this device, rebuilt when the mode changes."""
-        signature = (self.idle_mode, self.idle_disconnect_minutes, self.power_save_delay_minutes)
+        # Idle playback never releases or suspends a speaker. Explicit
+        # standby/power controls remain independent of the idle timer.
+        signature = ("default", 0, 0)
         cached = getattr(self, "_idle_machine_cache", None)
         if cached is None or cached[0] != signature:
             machine = IdleMachine(
-                mode=self.idle_mode,
-                idle_disconnect_minutes=self.idle_disconnect_minutes,
-                power_save_delay_minutes=self.power_save_delay_minutes,
+                mode="default",
+                idle_disconnect_minutes=0,
+                power_save_delay_minutes=0,
                 sink_monitor_active=self._sink_monitor_active,
             )
             self._idle_machine_cache = (signature, machine)

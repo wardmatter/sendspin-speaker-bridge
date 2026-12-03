@@ -86,17 +86,17 @@ def test_classify_defaults_to_audio_when_info_is_empty():
 
 
 def test_enrich_scan_device_logs_and_returns_reason_when_dropped(caplog, installed_bluez):
-    """Non-audio device with audio_only=True → None + reason + INFO log with MAC."""
-    caplog.set_level(logging.INFO, logger=api_bt.logger.name)
+    """Non-audio device with audio_only=True → None + reason + debug log with MAC."""
+    caplog.set_level(logging.DEBUG, logger=api_bt.logger.name)
     installed_bluez.on("info", stdout=_CLASS_PHONE)
 
     device, reason = api_bt._enrich_scan_device("11:22:33:44:55:66", {}, audio_only=True)
 
     assert device is None
-    assert reason == "non_audio_class_of_device"
+    assert reason == "unverified_audio_output"
     msgs = " | ".join(rec.getMessage() for rec in caplog.records)
     assert "11:22:33:44:55:66" in msgs
-    assert "non_audio_class_of_device" in msgs
+    assert "unverified_audio_output" in msgs
 
 
 def test_enrich_scan_device_returns_audio_device_unfiltered(installed_bluez):
@@ -121,15 +121,14 @@ def test_enrich_scan_device_keeps_non_audio_when_audio_only_disabled(installed_b
     assert reason is None
 
 
-def test_enrich_scan_device_defaults_to_audio_on_transport_failure(installed_bluez):
-    """Legacy contract: any bluetoothctl failure during enrichment must
-    include the device (never silently drop a scannable speaker)."""
+def test_enrich_scan_device_rejects_transport_failure(installed_bluez):
+    """A failed metadata read cannot establish audio capability."""
     installed_bluez.fail("info")
 
     device, reason = api_bt._enrich_scan_device("AA:BB:CC:DD:EE:FF", {}, audio_only=True)
 
-    assert device == {"mac": "AA:BB:CC:DD:EE:FF", "name": "AA:BB:CC:DD:EE:FF", "audio_capable": True}
-    assert reason is None
+    assert device is None
+    assert reason == "device_info_unavailable"
 
 
 def test_enrich_scan_device_uses_short_timeout(installed_bluez):
@@ -151,7 +150,7 @@ def test_enrich_scan_device_picks_up_name_from_info(installed_bluez):
 
     assert device is not None
     assert device["name"] == "Living Room Speaker"
-    assert names["AA:BB:CC:DD:EE:FF"] == "Living Room Speaker"
+    assert names == {}
 
 
 # ── _resolve_unnamed_devices: the bluetoothctl device-cache lookup ──────
@@ -181,15 +180,47 @@ def test_resolve_unnamed_devices_skips_cache_when_all_named(installed_bluez):
     assert installed_bluez.commands == []
 
 
-def test_enrich_scan_device_defaults_to_audio_when_bluetoothctl_exits_nonzero(installed_bluez):
-    """A non-zero exit is a transport failure like any other: the device must
-    be included rather than dropped on the strength of an info block the
-    command itself reported as failed — even when that partial block carries
-    a non-audio Class of Device."""
+def test_enrich_scan_device_rejects_nonzero_metadata_read(installed_bluez):
     installed_bluez.nonzero("info", stdout=_CLASS_PHONE, stderr="org.bluez.Error.Failed\n")
 
     device, reason = api_bt._enrich_scan_device("11:22:33:44:55:66", {}, audio_only=True)
 
-    assert device is not None
-    assert device["audio_capable"] is True
+    assert device is None
+    assert reason == "device_info_unavailable"
+
+
+def test_scan_accepts_wuyiwu_headset_class_without_sdp():
+    mac = "02:00:00:00:00:77"
+    info = parse_device_info(f"Device {mac}\nName: WUYIWU A177\nClass: 0x240404\n", mac)
+
+    device, reason = api_bt._enrich_scan_device(mac, {}, snapshot=info)
+
+    assert device and device["audio_capable"] and device["name"] == "WUYIWU A177"
     assert reason is None
+
+
+def test_scan_rejects_midea_without_audio_evidence():
+    mac = "02:00:00:00:00:82"
+    info = parse_device_info(f"Device {mac}\nName: midea\n", mac)
+
+    assert api_bt._enrich_scan_device(mac, {}, snapshot=info) == (None, "unverified_audio_output")
+
+
+def test_scan_filters_before_limit(monkeypatch):
+    from types import SimpleNamespace
+
+    from sendspin_bridge.bluetooth.bluez import ScanTranscript
+
+    adapter = "00:1A:7D:DA:71:13"
+    target = "02:00:00:00:00:77"
+    devices = {f"02:00:00:00:00:{index:02X}" for index in range(70)} | {target}
+    infos = {mac: parse_device_info(f"Device {mac}\nName: Unknown\n", mac) for mac in devices}
+    infos[target] = parse_device_info(f"Device {target}\nName: Speaker\nClass: 0x240414\n", target)
+    transcript = ScanTranscript(seen_macs=frozenset(devices), device_infos=infos)
+    monkeypatch.setattr(api_bt, "_resolve_scan_adapter_macs", lambda _: [adapter])
+    monkeypatch.setattr(api_bt, "_resolve_unnamed_devices", lambda *_: None)
+    monkeypatch.setattr(api_bt, "_annotate_scan_conflicts", lambda *_: None)
+    monkeypatch.setattr(api_bt, "get_bluez", lambda: SimpleNamespace(scan=lambda *_a, **_kw: transcript))
+    monkeypatch.setattr(api_bt, "_MAX_SCAN_RESULTS", 1)
+
+    assert [item["mac"] for item in api_bt._scan(adapter, audio_only=True)["devices"]] == [target]

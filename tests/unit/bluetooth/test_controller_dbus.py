@@ -210,3 +210,65 @@ def test_an_address_never_read_is_empty_from_the_loop(controller):
 
 def test_an_empty_controller_name_is_not_asked_about(controller, bluez):
     assert controller.adapter_address("") == ""
+
+
+@pytest.mark.asyncio
+async def test_scan_keeps_cached_speaker_seen_before_bluez_clears_rssi(controller, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    adapter = {"org.bluez.Adapter1": {"Address": HCI1_MAC, "Powered": True}}
+    speaker = {"Address": ENEBY, "Name": "ENEBY", "Class": 0x240404}
+    active = False
+
+    async def objects():
+        properties = {**speaker, "RSSI": -42} if active else speaker.copy()
+        return {HCI1: adapter, ENEBY_PATH: {"org.bluez.Device1": properties}}
+
+    async def start():
+        nonlocal active
+        active = True
+
+    async def stop():
+        nonlocal active
+        active = False
+
+    interface = AsyncMock()
+    interface.call_start_discovery.side_effect = start
+    interface.call_stop_discovery.side_effect = stop
+    monkeypatch.setattr(controller, "_objects", objects)
+    monkeypatch.setattr(controller, "_interface", AsyncMock(return_value=interface))
+
+    result = await controller._scan((HCI1_MAC,), 0.0)
+
+    assert not active
+    assert result and result.seen_macs == {ENEBY}
+    assert result.rssi_by_mac[ENEBY] == -42
+    assert result.device_infos[ENEBY].name == "ENEBY"
+
+
+@pytest.mark.asyncio
+async def test_pair_lookup_pages_known_address_after_discovery_misses(controller, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    adapter = {"org.bluez.Adapter1": {"Address": HCI1_MAC, "Powered": True}}
+    paged = False
+
+    async def objects():
+        tree = {HCI1: adapter}
+        if paged:
+            tree[ENEBY_PATH] = {"org.bluez.Device1": {"Address": ENEBY}}
+        return tree
+
+    async def connect_device(properties):
+        nonlocal paged
+        assert properties["Address"].value == ENEBY
+        paged = True
+        return ENEBY_PATH
+
+    interface = AsyncMock()
+    interface.call_connect_device.side_effect = connect_device
+    monkeypatch.setattr(controller, "_objects", objects)
+    monkeypatch.setattr(controller, "_interface", AsyncMock(return_value=interface))
+
+    assert await controller._discover_device(ENEBY, Adapter.select("hci1"), 0.0, None) == "found"
+    interface.call_stop_discovery.assert_awaited_once()
