@@ -68,6 +68,7 @@ class DeviceBackend(ResponseModel):
 
 
 class DeviceBluetooth(ResponseModel):
+    advertised_name: str | None = Field(default=None, description="Speaker name from Bluetooth discovery.")
     mac: str | None = None
     adapter: AdapterRef
     available: bool = False
@@ -547,6 +548,7 @@ class Device(ResponseModel):
         playout_sync_enabled: bool = True,
         air_to_sound_latency: list[dict[str, Any]] | None = None,
         air_learned_latency: list[dict[str, Any]] | None = None,
+        bluetooth_advertised_name: str | None = None,
     ) -> Device:
         g = d.get
         pair_failure = None
@@ -580,6 +582,7 @@ class Device(ResponseModel):
             bluetooth=None
             if backend_type == PULSE_SINK
             else DeviceBluetooth(
+                advertised_name=bluetooth_advertised_name,
                 mac=g("bluetooth_mac"),
                 adapter=AdapterRef(
                     mac=g("bluetooth_adapter"), hci=g("bluetooth_adapter_hci") or "", name=g("bluetooth_adapter_name")

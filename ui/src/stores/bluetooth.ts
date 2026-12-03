@@ -104,7 +104,7 @@ export const useBluetoothStore = defineStore('bluetooth', () => {
     mac: string,
     name: string,
     adapter = '',
-    extra: { room?: string; allowHfpProfile?: boolean } = {},
+    extra: { room?: string; allowHfpProfile?: boolean; advertisedName?: string } = {},
   ) {
     const config = (await getConfig()) as Record<string, unknown>
     const players = (config.players as Record<string, unknown>[] | undefined) ?? []
@@ -119,6 +119,7 @@ export const useBluetoothStore = defineStore('bluetooth', () => {
       enabled: true,
       backend: { type: 'bluetooth_a2dp', mac: mac.toUpperCase(), adapter },
     }
+    if (extra.advertisedName?.trim()) player.advertised_name = extra.advertisedName.trim().slice(0, 100)
     if (extra.room?.trim()) player.room_name = extra.room.trim()
     // Persisted per speaker: off means playback stays on A2DP (#476 follow-up).
     if (extra.allowHfpProfile) player.allow_call_mode = true

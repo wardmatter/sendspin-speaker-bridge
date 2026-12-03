@@ -11,7 +11,7 @@ useTheme()
 provide(KIT_LABELS_KEY, computed(() => kitLabelsFrom(t)))
 watchEffect(() => {
   document.documentElement.lang = locale.value
-  document.title = 'Speaker Bridge'
+  document.title = 'Sendspin Bridge'
 })
 </script>
 

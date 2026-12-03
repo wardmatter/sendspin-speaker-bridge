@@ -395,6 +395,11 @@ def list_adapters() -> list[dict[str, Any]]:
     """Controllers with their kernel hciN name (from sysfs, issue #193), alias, power and live CoD."""
     macs = list_bt_adapters()
     hci_map = build_hci_map()
+    configured = load_config().get("BLUETOOTH_ADAPTERS", [])
+    names_by_mac = {str(row["mac"]).upper(): row.get("display_name") for row in configured if row.get("mac")}
+    names_by_id = {
+        str(row.get("id") or row.get("hci")): row.get("display_name") for row in configured if not row.get("mac")
+    }
     adapters = []
     for i, mac in enumerate(macs):
         kernel_hci_sysfs = hci_for(hci_map, mac) or None
@@ -407,7 +412,7 @@ def list_adapters() -> list[dict[str, Any]]:
             {
                 "id": kernel_hci,
                 "mac": mac,
-                "name": alias or kernel_hci,
+                "name": names_by_mac.get(mac.upper()) or names_by_id.get(kernel_hci) or alias or kernel_hci,
                 "powered": powered,
                 "live_class": f"0x{live_cod:06x}" if live_cod is not None else None,
             }

@@ -456,6 +456,18 @@ def _clean_air_learned(entry: dict) -> None:
     entry["air_learned_latency"] = clean
 
 
+def apply_speaker_delay_preset(device: dict) -> bool:
+    """Seed the KULGLASS offset before automatic telemetry owns the timing."""
+    names = (device.get("advertised_name"), device.get("name") or device.get("player_name"))
+    if not any(re.search(r"\bKULGLASS\b", str(name or ""), re.IGNORECASE) for name in names):
+        return False
+    if device.get("static_delay_ms") is not None and device.get("static_delay_source") != "auto_pending":
+        return False
+    device["static_delay_ms"] = 403
+    device["static_delay_source"] = "preset"
+    return True
+
+
 def _normalize_players(config: dict) -> None:
     from pydantic import ValidationError
 
@@ -469,6 +481,9 @@ def _normalize_players(config: dict) -> None:
                 _clamp_power_save_delay(entry)
                 _clean_air_latency(entry)
                 _clean_air_learned(entry)
+                backend = entry.get("backend")
+                if isinstance(backend, dict) and backend.get("type") == "bluetooth_a2dp":
+                    apply_speaker_delay_preset(entry)
             try:
                 kept.append(Player.model_validate(entry).model_dump(mode="json", exclude_unset=True))
                 continue

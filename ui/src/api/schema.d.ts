@@ -4771,6 +4771,11 @@ export interface components {
             adapter: components["schemas"]["AdapterRef"];
             adapter_recovery: components["schemas"]["AdapterRecovery"];
             /**
+             * Advertised Name
+             * @description Speaker name from Bluetooth discovery.
+             */
+            advertised_name: string | null;
+            /**
              * Available
              * @default false
              */

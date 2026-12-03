@@ -34,6 +34,7 @@ from sendspin_bridge.config import (
     resolve_web_port,
     write_config_file,
 )
+from sendspin_bridge.config.migration import apply_speaker_delay_preset
 from sendspin_bridge.services import (
     bt_remove_device as _bt_remove_device,
 )
@@ -1205,7 +1206,7 @@ def save_config(config: dict, *, expected_revision: str | None = None) -> dict:
                 continue
             if intent.get("has_delay"):
                 new_device["static_delay_source"] = "manual"
-            else:
+            elif not apply_speaker_delay_preset(new_device):
                 new_device["static_delay_ms"] = 0
                 new_device["static_delay_source"] = "auto_pending"
 

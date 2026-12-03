@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import { getConfig, saveConfig } from '@/api/config'
 import { reconnectDevice, removeDevice, setDeviceEnabled, setManagement, wakeDevice } from '@/api/devices'
 import { setMute, setVolume } from '@/api/playback'
-import type { Device } from '@/api/types'
+import type { Adapter, BridgeConfig, Device } from '@/api/types'
 import { SbDialog } from '@/kit'
 import { useBridgeStore } from '@/stores/bridge'
 import { useJobsStore } from '@/stores/jobs'
@@ -23,6 +23,79 @@ const settingError = ref('')
 const settingBusy = ref(false)
 const server = ref('')
 const appliedSettings = ref(false)
+const adapterNames = ref<Record<string, string>>({})
+const editing = ref<Device | null>(null)
+const speakerName = ref('')
+const delay = ref<number | ''>(0)
+const speakerError = ref('')
+const speakerBusy = ref(false)
+
+function adapterKey(adapter: Adapter) {
+  return adapter.mac.toUpperCase() || adapter.id
+}
+
+function adapterEntryKey(entry: NonNullable<BridgeConfig['BLUETOOTH_ADAPTERS']>[number]) {
+  return entry.mac?.toUpperCase() || entry.id || entry.hci
+}
+
+function adapterName(device: Device) {
+  const current = device.bluetooth?.adapter
+  if (!current) return 'Bluetooth'
+  const adapter = bridge.adapters.find((entry) => current.mac
+    ? entry.mac.toUpperCase() === current.mac.toUpperCase()
+    : entry.id === current.hci)
+  return adapter?.name || current.name || current.hci || 'Bluetooth'
+}
+
+function ikeaModel(name?: string | null) {
+  return name?.match(/\b(KULGLASS|VAPPEBY|KALLSUP)\b/i)?.[1]?.toLowerCase()
+}
+
+function artwork(device: Device) {
+  return ikeaModel(device.bluetooth?.advertised_name) || ikeaModel(device.name)
+}
+
+function openSpeakerSettings(device: Device) {
+  editing.value = device
+  speakerName.value = device.name || ''
+  delay.value = device.audio.static_delay_ms
+  speakerError.value = ''
+}
+
+async function saveSpeakerSettings() {
+  const device = editing.value
+  const name = speakerName.value.trim()
+  const offset = delay.value
+  if (!device || !name || offset === '' || !Number.isInteger(offset) || offset < 0 || offset > 5000) return
+  speakerBusy.value = true
+  speakerError.value = ''
+  try {
+    const config = await getConfig()
+    const players = [...(config.players ?? [])]
+    const index = players.findIndex((player) => player.id === device.config_id || (
+      player.backend.type === 'bluetooth_a2dp' && player.backend.mac.toUpperCase() === device.bluetooth?.mac?.toUpperCase()
+    ))
+    const player = players[index]
+    if (!player) throw new Error('This speaker is no longer configured.')
+    players[index] = { ...player, name }
+    if (!player.advertised_name && ikeaModel(player.name) && !ikeaModel(name)) {
+      players[index].advertised_name = player.name
+    }
+    if (offset !== device.audio.static_delay_ms) {
+      Object.assign(players[index], {
+        static_delay_ms: offset, static_delay_source: 'manual',
+        static_delay_calibrated_at: null, static_delay_codec: null,
+      })
+    }
+    await saveConfig({ ...config, players })
+    editing.value = null
+    await bridge.refresh()
+  } catch (cause) {
+    speakerError.value = cause instanceof Error ? cause.message : String(cause)
+  } finally {
+    speakerBusy.value = false
+  }
+}
 
 function actionLabel(device: Device) {
   if (device.bluetooth?.reconnecting) return 'Connecting…'
@@ -70,7 +143,13 @@ async function openSettings() {
   settingError.value = ''
   appliedSettings.value = false
   try {
-    server.value = (await getConfig()).SENDSPIN_SERVER || 'auto'
+    const [config] = await Promise.all([getConfig(), bridge.refreshAdapters()])
+    server.value = config.SENDSPIN_SERVER || 'auto'
+    const saved = config.BLUETOOTH_ADAPTERS ?? []
+    adapterNames.value = Object.fromEntries(bridge.adapters.map((adapter) => {
+      const existing = saved.find((entry) => adapterEntryKey(entry) === adapterKey(adapter))
+      return [adapterKey(adapter), typeof existing?.display_name === 'string' ? existing.display_name : '']
+    }))
   } catch (cause) {
     settingError.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
@@ -84,7 +163,20 @@ async function updateSettings() {
   appliedSettings.value = false
   try {
     const current = await getConfig()
-    await saveConfig({ ...current, SENDSPIN_SERVER: server.value.trim() || 'auto' })
+    const entries = [...(current.BLUETOOTH_ADAPTERS ?? [])]
+    for (const adapter of bridge.adapters) {
+      const key = adapterKey(adapter)
+      const name = adapterNames.value[key]?.trim() ?? ''
+      const index = entries.findIndex((entry) => adapterEntryKey(entry) === key)
+      if (index < 0 && !name) continue
+      const entry = { ...entries[index], id: adapter.id, mac: adapter.mac, display_name: name }
+      if (index < 0) entries.push(entry)
+      else entries[index] = entry
+    }
+    // Omit players so a settings save leaves concurrent speaker edits alone.
+    const { players: _players, ...settings } = current
+    await saveConfig({ ...settings, SENDSPIN_SERVER: server.value.trim() || 'auto', BLUETOOTH_ADAPTERS: entries })
+    await bridge.refreshAdapters()
     appliedSettings.value = true
   } catch (cause) {
     settingError.value = cause instanceof Error ? cause.message : String(cause)
@@ -106,7 +198,7 @@ function confirmRemove() {
 <template>
   <div class="speaker-shell">
     <header class="speaker-top">
-      <div class="speaker-brand"><span><Bluetooth :size="18" /></span>Speaker Bridge</div>
+      <div class="speaker-brand"><span><Bluetooth :size="18" /></span>Sendspin Bridge</div>
       <button type="button" class="speaker-action icon-action" aria-label="Bridge settings" @click="openSettings">
         <Settings2 :size="20" />
       </button>
@@ -129,14 +221,24 @@ function confirmRemove() {
       </section>
       <section v-else aria-label="Your speakers" class="speaker-grid">
         <article v-for="device in speakers" :key="device.id" class="speaker-card">
-          <div class="card-top">
-            <span class="card-icon"><Speaker :size="28" /></span>
+          <div class="card-stage">
+            <span class="card-art" :class="artwork(device)" aria-hidden="true">
+              <Speaker v-if="!artwork(device)" :size="54" :stroke-width="1.3" />
+            </span>
             <span class="speaker-status" :class="{ 'is-ready': status(device) === 'Ready' }">
               <i aria-hidden="true"></i>{{ status(device) }}
             </span>
           </div>
-          <h2>{{ device.name || 'Bluetooth speaker' }}</h2>
-          <p>{{ device.room.name || device.bluetooth?.adapter.name || device.bluetooth?.adapter.hci || 'Bluetooth' }}</p>
+          <div class="card-heading">
+            <div>
+              <h2>{{ device.name || 'Bluetooth speaker' }}</h2>
+              <p>{{ adapterName(device) }}</p>
+            </div>
+            <button type="button" class="speaker-action icon-action"
+              :aria-label="`Settings for ${device.name || 'speaker'}`" @click="openSpeakerSettings(device)">
+              <Settings2 :size="20" />
+            </button>
+          </div>
           <div v-if="device.audio.has_sink && device.bluetooth?.connected" class="speaker-volume">
             <button type="button" class="speaker-action icon-action" :aria-label="device.audio.muted ? 'Unmute' : 'Mute'"
               :disabled="busy === device.id" @click="act(device, () => setMute(device.id, !device.audio.muted))">
@@ -161,9 +263,30 @@ function confirmRemove() {
         <label for="speaker-server">Sendspin server</label>
         <input id="speaker-server" v-model="server" :disabled="settingBusy" placeholder="auto" autocomplete="off" />
         <p>Use <strong>auto</strong> for local discovery, or enter the server hostname or IP address.</p>
+        <fieldset v-if="bridge.adapters.length" class="adapter-settings">
+          <legend>Bluetooth adapters</legend>
+          <template v-for="adapter in bridge.adapters" :key="adapterKey(adapter)">
+            <label :for="`adapter-name-${adapter.id}`">{{ adapter.id }} · {{ adapter.mac }}</label>
+            <input :id="`adapter-name-${adapter.id}`" v-model="adapterNames[adapterKey(adapter)]"
+              :disabled="settingBusy" :placeholder="adapter.name" maxlength="64" autocomplete="off" />
+          </template>
+        </fieldset>
         <button type="submit" class="speaker-action primary full" :disabled="settingBusy">Save settings</button>
         <p v-if="settingError" role="alert" class="speaker-error">{{ settingError }}</p>
         <p v-if="appliedSettings" role="status">Saved.</p>
+      </form>
+    </SbDialog>
+    <SbDialog :model-value="!!editing" :closable="!speakerBusy" :persistent="speakerBusy" title="Speaker settings"
+      @update:model-value="(value) => { if (!value) editing = null }">
+      <form class="setup-content setup-form" @submit.prevent="saveSpeakerSettings">
+        <label for="edit-speaker-name">Speaker name</label>
+        <input id="edit-speaker-name" v-model="speakerName" :disabled="speakerBusy" maxlength="100"
+          autocomplete="off" required />
+        <label for="speaker-offset">Delay offset (ms)</label>
+        <input id="speaker-offset" v-model.number="delay" type="number" min="0" max="5000" step="1"
+          :disabled="speakerBusy" required />
+        <button type="submit" class="speaker-action primary full" :disabled="speakerBusy">Save speaker</button>
+        <p v-if="speakerError" role="alert" class="speaker-error">{{ speakerError }}</p>
       </form>
     </SbDialog>
     <SbDialog :model-value="!!remove" :closable="!busy" :persistent="!!busy" title="Remove speaker?"

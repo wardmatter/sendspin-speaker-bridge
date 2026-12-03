@@ -46,7 +46,7 @@ from sendspin_bridge.config.network import (  # noqa: F401
     resolve_web_port,
 )
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 BUILD_DATE = "2026-11-09"
 _RUNTIME_VERSION_REF_RE = re.compile(r"^v?\d+\.\d+\.\d+(?:-(?:rc|beta)\.\d+)?$")
 
@@ -440,7 +440,7 @@ def _player_id_from_mac(mac: str) -> str:
     return player_id_for_mac(mac)
 
 
-def save_device_volume(mac: str | None, volume: int) -> None:
+def save_device_volume(mac: str | None, volume: int, *, initialize: bool = False) -> None:
     """Persist a speaker's volume under PLAYER_STATE[<player id>].volume."""
     if not mac or not CONFIG_FILE.exists():
         return
@@ -452,7 +452,10 @@ def save_device_volume(mac: str | None, volume: int) -> None:
         if player is None:
             logger.warning("Skipping saved volume for unknown Bluetooth device %s", mac.strip().upper())
             return
-        player_state(cfg, player["id"])["volume"] = volume
+        state = player_state(cfg, player["id"])
+        saved = state.get("volume")
+        if not initialize or type(saved) is not int or not 0 <= saved <= 100:
+            state["volume"] = volume
 
     try:
         update_config(_set_vol)

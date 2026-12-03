@@ -854,10 +854,7 @@ class BridgeOrchestrator:
         for index, device in enumerate(bt_devices):
             mac = str(device.get("mac") or "")
             adapter = str(device.get("adapter") or "")
-            player_name_raw = str(device.get("player_name") or resolved_default_name)
-            player_name = (
-                f"{player_name_raw} @ {bootstrap.effective_bridge}" if bootstrap.effective_bridge else player_name_raw
-            )
+            player_name = str(device.get("player_name") or resolved_default_name)
 
             if not device.get("enabled", True):
                 # Carry the saved per-device config knobs into the
@@ -909,10 +906,7 @@ class BridgeOrchestrator:
             list(local_sinks or []),
         )
         for player in pulse_players:
-            player_name_raw = str(player.get("name") or resolved_default_name)
-            player_name = (
-                f"{player_name_raw} @ {bootstrap.effective_bridge}" if bootstrap.effective_bridge else player_name_raw
-            )
+            player_name = str(player.get("name") or resolved_default_name)
             if not player.get("enabled", True):
                 disabled_list.append(
                     {

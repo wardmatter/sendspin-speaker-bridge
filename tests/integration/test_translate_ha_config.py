@@ -490,6 +490,28 @@ def test_translation_preserves_existing_adapter_device_class(tmp_path):
     assert hci0.get("device_class") == "0x00010c"
 
 
+@pytest.mark.parametrize("plugged_in", [True, False])
+def test_translation_preserves_bridge_adapter_name_by_mac(tmp_path, plugged_in):
+    mac = "11:22:33:44:55:66"
+    _write_json(
+        tmp_path / "config.json",
+        {
+            "BLUETOOTH_ADAPTERS": [{"id": "hci0", "mac": mac.lower(), "display_name": "Living room USB"}],
+        },
+    )
+    _write_json(tmp_path / "options.json", _minimal_options())
+    hardware = [{"id": "hci2", "mac": mac, "name": "System adapter"}] if plugged_in else []
+    with patch("scripts.translate_ha_config._detect_adapters", return_value=hardware):
+        main()
+
+    (adapter,) = _read_json(tmp_path / "config.json")["BLUETOOTH_ADAPTERS"]
+    assert adapter["mac"] == mac
+    assert adapter["display_name"] == "Living room USB"
+    if plugged_in:
+        assert adapter["id"] == "hci2"
+        assert adapter["name"] == "System adapter"
+
+
 def test_translation_options_device_class_overrides_existing(tmp_path):
     """When options.json carries a ``device_class``, it must win over the
     previously persisted value (operator-explicit setting beats stale state)."""
@@ -889,7 +911,7 @@ def test_first_start_after_upgrade_hands_legacy_devices_to_the_bridge(tmp_path, 
 
 def test_addon_schema_has_no_device_list():
     # PyYAML is not a project dependency: scan the top-level blocks by indentation.
-    lines = (Path(__file__).resolve().parents[2] / "ha-addon" / "config.yaml").read_text().splitlines()
+    lines = (Path(__file__).resolve().parents[2] / "speaker-bridge" / "config.yaml").read_text().splitlines()
     for section in ("options", "schema"):
         start = lines.index(f"{section}:")
         block = []

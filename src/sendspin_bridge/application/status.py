@@ -83,8 +83,10 @@ def _device(running_device, config: dict) -> Device:
         player = find_player_by_id(config, str(status.get("player_id") or ""))
     else:
         player = find_player_by_mac(config, str(mac)) if mac else None
+    advertised_name = player.get("advertised_name") if player else None
     return Device.from_status(
         status,
+        bluetooth_advertised_name=advertised_name if isinstance(advertised_name, str) else None,
         config_id=str(player["id"]) if player and player.get("id") else None,
         playout_sync_enabled=not (player and player.get("playout_sync_enabled") is False),
         air_to_sound_latency=valid_air_latency_entries(player.get("air_to_sound_latency")) if player else [],

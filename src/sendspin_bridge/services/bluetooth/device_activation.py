@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from sendspin_bridge.bluetooth.address import DeviceAddress
+from sendspin_bridge.bluetooth.audio import INITIAL_SPEAKER_VOLUME
 from sendspin_bridge.config.players import PULSE_SINK
 from sendspin_bridge.services.audio.mpris_player import (
     MprisPlayer,
@@ -509,8 +510,6 @@ def activate_device(
     mac = str(device.get("mac") or "")
     adapter = str(device.get("adapter") or "")
     player_name = str(device.get("player_name") or default_player_name)
-    if context.effective_bridge:
-        player_name = f"{player_name} @ {context.effective_bridge}"
 
     listen_port = int(device.get("listen_port") or context.base_listen_port + index)
     client = context.client_factory(
@@ -578,11 +577,9 @@ def activate_device(
         if not bt_available:
             logger.warning("BT adapter '%s' not available for %s", adapter or "default", player_name)
         client.bt_manager = bt_mgr
-        client._update_status({"bluetooth_available": bt_available})
-        if context.load_saved_volume_fn is not None:
-            saved_volume = context.load_saved_volume_fn(mac)
-            if saved_volume is not None and 0 <= saved_volume <= 100:
-                client._update_status({"volume": saved_volume})
+        saved_volume = context.load_saved_volume_fn(mac) if context.load_saved_volume_fn is not None else None
+        volume = saved_volume if saved_volume is not None and 0 <= saved_volume <= 100 else INITIAL_SPEAKER_VOLUME
+        client._update_status({"bluetooth_available": bt_available, "volume": volume})
 
     if device.get("released", False):
         client.set_bt_management_enabled(False)
@@ -649,8 +646,6 @@ def _activate_pulse_sink(
     backend = player["backend"]
     stored_sink = str(backend.get("sink") or "") or None
     player_name = str(player.get("name") or default_player_name)
-    if context.effective_bridge:
-        player_name = f"{player_name} @ {context.effective_bridge}"
 
     listen_port = int(player.get("listen_port") or context.base_listen_port + index)
     client = context.client_factory(

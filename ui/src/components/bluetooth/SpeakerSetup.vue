@@ -70,7 +70,9 @@ async function add() {
   saving.value = true
   error.value = ''
   try {
-    await bt.addToBridge(selected.value.mac, name.value.trim(), owner(selected.value))
+    await bt.addToBridge(selected.value.mac, name.value.trim(), owner(selected.value), {
+      advertisedName: selected.value.name,
+    })
     await bridge.refresh()
     finished.value = true
   } catch (cause) {

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from sendspin_bridge.bluetooth.address import DeviceAddress
 from sendspin_bridge.config import config_lock as config_lock
-from sendspin_bridge.config import save_device_sink
+from sendspin_bridge.config import save_device_sink, save_device_volume
 from sendspin_bridge.services.audio.pulse import (
     cycle_card_profile,
     get_sink_volume,
@@ -37,6 +37,8 @@ if TYPE_CHECKING:
     from sendspin_bridge.bridge.bt_types import BluetoothManagerHost
 
 logger = logging.getLogger(__name__)
+
+INITIAL_SPEAKER_VOLUME = 10
 
 # Timing constants (mirrors values in bluetooth_manager.py)
 _A2DP_PROFILE_DELAY = 3.0
@@ -447,31 +449,35 @@ def configure_bluetooth_audio(
             if prefer_sbc:
                 _force_sbc_codec(pa_mac)
 
-            # Ensure sink is unmuted (PulseAudio may mute on BT reconnect)
-            set_sink_mute(configured_sink, False)
-
-            # Resolve last saved volume for this device
-            restored_volume = None
+            applied_volume = None
             try:
-                last_volume = load_player_state_for_mac(mac_address).get("volume")
-                if last_volume is not None and isinstance(last_volume, int) and 0 <= last_volume <= 100:
-                    if set_sink_volume(configured_sink, last_volume):
-                        logger.info("✓ Restored volume to %s%% for %s", last_volume, mac_address)
-                        restored_volume = last_volume
+                saved = load_player_state_for_mac(mac_address).get("volume")
+                has_saved_volume = type(saved) is int and 0 <= saved <= 100
+                if has_saved_volume:
+                    target_volume = saved
+                else:
+                    reported = device.transport_snapshot_blocking(timeout=2).volume if device is not None else None
+                    target_volume = (
+                        round(reported * 100 / 127)
+                        if reported is not None and 0 <= reported <= 127
+                        else INITIAL_SPEAKER_VOLUME
+                    )
+                if set_sink_volume(configured_sink, target_volume):
+                    applied_volume = target_volume
+                    if not has_saved_volume:
+                        save_device_volume(mac_address, target_volume, initialize=True)
+                    set_sink_mute(configured_sink, False)
             except (OSError, ValueError) as e:
-                logger.warning("Could not restore volume: %s", e)
-
-            if restored_volume is None:
-                logger.info("No saved volume to restore, will use current volume")
+                logger.warning("Could not initialize speaker volume: %s", e)
 
             # Notify caller via callback (decoupled) or fall back to direct host mutation
             if on_sink_found:
-                on_sink_found(configured_sink, restored_volume)
+                on_sink_found(configured_sink, applied_volume)
             elif host:
                 host.bluetooth_sink_name = configured_sink
                 logger.info("Stored Bluetooth sink for volume sync: %s", configured_sink)
-                if restored_volume is not None:
-                    host.update_status({"volume": restored_volume})
+                if applied_volume is not None:
+                    host.update_status({"volume": applied_volume})
 
             # Cache sink name for faster restart
             save_device_sink(mac_address, configured_sink)

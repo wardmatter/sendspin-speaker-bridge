@@ -113,6 +113,30 @@ def test_new_bluetooth_player_gets_uuid5_and_readding_is_idempotent(client, tmp_
     assert resp.status_code == 422 and resp.json()["code"] == "duplicate_player"
 
 
+def test_kulglass_preset_and_manual_edit_preserve_id_and_state(client, tmp_path):
+    mac = "AA:BB:CC:DD:EE:03"
+    payload = client.get("/api/v1/config").json()
+    payload["players"].append(
+        {"name": "Reading lamp", "advertised_name": "IKEA KULGLASS", "backend": {"type": "bluetooth_a2dp", "mac": mac}}
+    )
+    assert client.put("/api/v1/config", json=payload).status_code == 200
+    payload = client.get("/api/v1/config").json()
+    player = payload["players"][-1]
+    assert player["static_delay_ms"] == 403
+    assert player["static_delay_source"] == "preset"
+    player.update(name="Living room", static_delay_ms=0, static_delay_source="manual")
+    assert client.put("/api/v1/config", json=payload).status_code == 200
+
+    disk = _disk(tmp_path)
+    edited = disk["players"][-1]
+    assert edited["id"] == player_id_for_mac(mac)
+    assert edited["name"] == "Living room"
+    assert edited["advertised_name"] == "IKEA KULGLASS"
+    assert edited["static_delay_ms"] == 0
+    assert edited["static_delay_source"] == "manual"
+    assert disk["PLAYER_STATE"]["custom-a"]["volume"] == 40
+
+
 def test_two_players_on_one_sink_are_refused(client):
     payload = client.get("/api/v1/config").json()
     payload["players"].append({"name": "DAC 2", "backend": {"type": "pulse_sink", "sink": "alsa_output.usb-dac"}})

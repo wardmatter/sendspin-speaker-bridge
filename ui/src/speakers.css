@@ -23,7 +23,7 @@
 .speaker-shell { min-height: 100vh; color: var(--speaker-ink); background: var(--speaker-surface); }
 .speaker-top { max-width: 1100px; margin-inline: auto; padding: 24px clamp(20px, 5vw, 64px); display: flex; align-items: center; justify-content: space-between; }
 .speaker-brand { display: flex; gap: 11px; align-items: center; font-size: 1.05rem; font-weight: 750; }
-.speaker-brand span, .card-icon, .setup-icon { display: grid; place-items: center; background: var(--speaker-tint); color: var(--speaker-ink); }
+.speaker-brand span, .setup-icon { display: grid; place-items: center; background: var(--speaker-tint); color: var(--speaker-ink); }
 .speaker-brand span { height: 36px; width: 36px; border-radius: 12px; }
 .speaker-main { max-width: 1100px; margin-inline: auto; padding: clamp(24px, 6vw, 72px) clamp(20px, 5vw, 64px) 64px; }
 .speaker-intro { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 26px; }
@@ -42,17 +42,27 @@
 .speaker-action.full { width: 100%; }
 .speaker-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit,minmax(min(100%, 260px),1fr)); }
 .speaker-card, .speaker-empty { background: var(--speaker-card); border: 1px solid var(--speaker-border); border-radius: 24px; }
-.speaker-card { padding: 22px; display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 10px; min-width: 0; }
-.card-top { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
-.card-icon { border-radius: 18px; width: 58px; height: 58px; }
+.speaker-card { padding: 14px; display: grid; grid-template-rows: auto auto 1fr auto; gap: 14px; min-width: 0; }
+.card-stage { position: relative; display: grid; place-items: center; height: 146px; border-radius: 17px; background: var(--speaker-tint); }
+.card-art { display: grid; place-items: center; width: 132px; height: 132px; color: var(--speaker-accent); }
+.card-art:is(.kulglass, .vappeby, .kallsup) {
+  background: url('./assets/ikea-speakers.webp') no-repeat;
+  background-size: 300% 100%;
+}
+.card-art.kulglass { background-position: 0 50%; }
+.card-art.vappeby { background-position: 50% 50%; }
+.card-art.kallsup { background-position: 100% 50%; }
+.card-stage .speaker-status { position: absolute; top: 9px; right: 9px; }
+.card-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-inline: 7px 0; }
+.card-heading p { margin-top: 4px; }
 .speaker-card h2, .speaker-empty h2, .setup-content h3 { font-size: 1.4rem; font-weight: 740; line-height: 1.15; letter-spacing: -.027em; overflow-wrap: anywhere; }
 .speaker-card p { font-size: .93rem; }
 .speaker-status { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; padding: 5px 9px; border-radius: 999px; background: var(--speaker-surface); color: var(--speaker-muted); }
 .speaker-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.speaker-status.is-ready { background: var(--speaker-tint); color: var(--speaker-ink); }
+.speaker-status.is-ready { background: var(--speaker-accent); color: var(--speaker-accent-text); }
 .speaker-volume, .speaker-card-actions, .setup-progress { display: flex; align-items: center; gap: 10px; }
-.speaker-volume { grid-row: 4; }
-.speaker-card-actions { grid-row: 5; margin-top: 8px; justify-content: space-between; }
+.speaker-volume { grid-row: 3; }
+.speaker-card-actions { grid-row: 4; justify-content: space-between; }
 .speaker-volume input { accent-color: var(--speaker-accent); width: 100%; }
 .speaker-empty { min-height: 270px; display: grid; justify-items: center; align-content: center; gap: 12px; padding: 30px; text-align: center; }
 .setup-icon { width: 66px; height: 66px; border-radius: 21px; }
@@ -60,6 +70,9 @@
 .setup-content p { line-height: 1.48; }
 .setup-form { display: grid; gap: 8px; }
 .setup-form :is(input,select) { min-height: 46px; width: 100%; padding: 8px 12px; border: 1px solid var(--speaker-border); border-radius: 12px; background: var(--speaker-card); color: var(--speaker-ink); }
+.adapter-settings { display: grid; gap: 8px; margin-block: 8px; }
+.adapter-settings legend { font-weight: 680; margin-bottom: 8px; }
+.adapter-settings label { color: var(--speaker-muted); font-size: .9rem; overflow-wrap: anywhere; }
 .speaker-results { display: grid; gap: 7px; max-height: 270px; overflow: auto; }
 .result-button { color: var(--speaker-ink); background: var(--speaker-card); border: 1px solid var(--speaker-border); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px; border-radius: 15px; cursor: pointer; }
 .result-button small { display: block; color: var(--speaker-muted); }

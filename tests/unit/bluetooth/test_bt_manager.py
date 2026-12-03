@@ -5,6 +5,7 @@ pulsectl_asyncio) and only imports ``dbus`` inside function bodies.  No
 module-level sys.modules stubbing is needed for Python 3.9 compatibility.
 """
 
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -98,6 +99,35 @@ def test_configure_bluetooth_audio_pipewire_pattern(bt_manager):
         result = bt_manager.configure_bluetooth_audio()
 
     assert result is True
+
+
+@pytest.mark.parametrize(
+    ("saved", "reported", "expected"), [(None, 64, 50), (None, 0, 0), (None, None, 10), (29, 64, 29)]
+)
+def test_configure_bluetooth_audio_initializes_volume(monkeypatch, saved, reported, expected):
+    from sendspin_bridge.bluetooth.audio import configure_bluetooth_audio
+
+    mac = "AA:BB:CC:DD:EE:FF"
+    sink = "bluez_output.AA_BB_CC_DD_EE_FF.1"
+    audio = "sendspin_bridge.bluetooth.audio"
+    calls = MagicMock()
+    monkeypatch.setattr(f"{audio}.list_sinks", lambda **_: [{"name": sink}])
+    monkeypatch.setattr(f"{audio}.card_profile_state", lambda *args: None)
+    monkeypatch.setattr(f"{audio}.set_sink_volume", calls.volume)
+    monkeypatch.setattr(f"{audio}.set_sink_mute", calls.mute)
+    monkeypatch.setattr(f"{audio}.save_device_volume", calls.save)
+    monkeypatch.setattr("sendspin_bridge.config.load_player_state_for_mac", lambda _: {"volume": saved})
+    device = SimpleNamespace(is_connected_blocking=lambda: True, transport_snapshot_blocking=calls.report)
+    calls.report.return_value.volume = reported
+
+    assert configure_bluetooth_audio(mac, False, calls.found, None, lambda _: True, device=device)
+    calls.volume.assert_called_once_with(sink, expected)
+    calls.found.assert_called_once_with(sink, expected)
+    if saved is None:
+        calls.save.assert_called_once_with(mac, expected, initialize=True)
+    else:
+        calls.report.assert_not_called()
+        calls.save.assert_not_called()
 
 
 def test_configure_bluetooth_audio_pulseaudio_pattern(bt_manager):

@@ -338,7 +338,7 @@ def main() -> None:
         for key, option_name in preserved_optional_int_fields.items():
             if opts.get(option_name) in (None, "") and existing.get(key) not in (None, ""):
                 config[key] = int(existing[key])
-        # Preserve per-adapter web UI settings (currently only ``device_class``)
+        # Preserve bridge-local adapter names and class overrides
         # not exposed by the options.json schema. Without this, a bridge-UI
         # save of the Samsung Q-series CoD workaround would be wiped on every
         # addon restart because ``_merge_adapters`` rebuilds the list from
@@ -350,15 +350,24 @@ def main() -> None:
             a["mac"].upper(): a for a in existing.get("BLUETOOTH_ADAPTERS", []) if isinstance(a, dict) and a.get("mac")
         }
         existing_adapters_by_id = {
-            a["id"]: a for a in existing.get("BLUETOOTH_ADAPTERS", []) if isinstance(a, dict) and a.get("id")
+            a["id"]: a
+            for a in existing.get("BLUETOOTH_ADAPTERS", [])
+            if isinstance(a, dict) and a.get("id") and not a.get("mac")
         }
         for adapter in config["BLUETOOTH_ADAPTERS"]:
-            if not isinstance(adapter, dict) or adapter.get("device_class"):
-                continue
             mac = (adapter.get("mac") or "").upper()
             prior = existing_adapters_by_mac.get(mac) or existing_adapters_by_id.get(adapter.get("id") or "")
-            if prior and prior.get("device_class"):
+            if not prior:
+                continue
+            if prior.get("device_class") and not adapter.get("device_class"):
                 adapter["device_class"] = prior["device_class"]
+            if prior.get("display_name"):
+                adapter["display_name"] = prior["display_name"]
+
+        known_macs = {str(adapter.get("mac") or "").upper() for adapter in adapters}
+        for mac, prior in existing_adapters_by_mac.items():
+            if mac not in known_macs and prior.get("display_name"):
+                adapters.append({"mac": mac, "display_name": prior["display_name"]})
 
         # Preserve per-device web UI settings (e.g. keepalive) not present in options.json.
         # MAC keys are normalized to upper-case on both sides because:

@@ -731,7 +731,6 @@ class SendspinClient:
         # number this client has taken over.
         self._seen_server_delay_seq = 0
         self.preferred_format = preferred_format  # preferred audio format string (e.g. "flac:44100:16:2")
-        self._effective_bridge = effective_bridge  # bridge instance label for MA device info
         self.idle_mode = idle_mode  # default | power_save | auto_disconnect | keep_alive
         self.keepalive_enabled = idle_mode == "keep_alive" or keepalive_enabled
         self.keepalive_interval = max(30, keepalive_interval)  # seconds between keepalive bursts
@@ -3035,12 +3034,7 @@ class SendspinClient:
     def _apply_warm_restart_fields(self, device: dict[str, object]) -> None:
         """Mutate self.<field> from the new device config before respawn."""
         if "player_name" in device:
-            new_name = str(device["player_name"] or self.player_name)
-            # The effective bridge suffix must be preserved on rename.
-            suffix = f" @ {self._effective_bridge}" if self._effective_bridge else ""
-            if suffix and not new_name.endswith(suffix):
-                new_name = f"{new_name}{suffix}"
-            self.player_name = new_name
+            self.player_name = str(device["player_name"] or self.player_name)
         if "listen_port" in device and device["listen_port"] is not None:
             try:
                 self.listen_port = int(device["listen_port"])  # type: ignore[call-overload]

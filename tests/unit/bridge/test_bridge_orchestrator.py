@@ -102,9 +102,9 @@ async def test_initialize_runtime_loads_config_and_updates_progress():
     assert bootstrap.log_level == "DEBUG"
     assert bootstrap.prefer_sbc is True
     assert bootstrap.bt_check_interval == 15
-    assert bootstrap.bt_max_reconnect_fails == 5
-    assert bootstrap.bt_churn_threshold == 3
-    assert bootstrap.bt_churn_window == 120.0
+    assert bootstrap.bt_max_reconnect_fails == 0
+    assert bootstrap.bt_churn_threshold == 0
+    assert bootstrap.bt_churn_window == 300.0
     assert bootstrap.device_configs[0]["player_name"] == "Kitchen"
     progress = state.get_startup_progress()
     assert progress["phase"] == "config"
@@ -975,7 +975,7 @@ def test_initialize_devices_builds_clients_and_registers_disabled_devices():
     assert len(bootstrap_result.bt_devices) == 2
     assert len(bootstrap_result.clients) == 1
     client = bootstrap_result.clients[0]
-    assert client.player_name == "Kitchen @ Bridge"
+    assert client.player_name == "Kitchen"
     assert client.status["volume"] == 33
     assert client.status["bluetooth_available"] is True
     assert client.keepalive_enabled is True
@@ -983,7 +983,7 @@ def test_initialize_devices_builds_clients_and_registers_disabled_devices():
     assert client.bt_management_enabled is False
     assert state.get_disabled_devices() == [
         {
-            "player_name": "Bedroom @ Bridge",
+            "player_name": "Bedroom",
             "mac": "AA:BB:CC:DD:EE:02",
             "adapter": "hci1",
             "enabled": False,
@@ -1068,7 +1068,7 @@ def test_initialize_devices_delegates_runtime_and_registry_publication():
     assert registry_call[1]["active_clients"] == bootstrap_result.clients
     assert registry_call[1]["disabled_devices"] == [
         {
-            "player_name": "Bedroom @ Bridge",
+            "player_name": "Bedroom",
             "mac": "AA:BB:CC:DD:EE:02",
             "adapter": "",
             "enabled": False,
