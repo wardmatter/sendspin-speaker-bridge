@@ -1,24 +1,26 @@
 import type { Device } from '@/api/types'
 import { artworkColors } from './artwork-colors'
-import original from '@/assets/ikea-speakers.webp'
+import kallsup from '@/assets/ikea-kallsup.webp'
 import kulglassGreen from '@/assets/ikea-kulglass-green.webp'
 import kulglassPink from '@/assets/ikea-kulglass-pink.webp'
 import home from '@/assets/ikea-home-speakers.webp'
 import round from '@/assets/ikea-solskydd.webp'
+import round18Black from '@/assets/ikea-solskydd-18-black.webp'
 import homeVariants from '@/assets/ikea-home-variants.webp'
-import originalVariants from '@/assets/ikea-original-variants.webp'
 import roundVariants from '@/assets/ikea-solskydd-variants.webp'
+import vappebyGen3 from '@/assets/ikea-vappeby-gen3.webp'
 import portableVariants from '@/assets/ikea-vappeby-variants.webp'
 
 const sheets = {
   kulglassGreen: { url: kulglassGreen, columns: 1, rows: 1 },
   kulglassPink: { url: kulglassPink, columns: 1, rows: 1 },
-  original: { url: original, columns: 3, rows: 1 },
+  kallsup: { url: kallsup, columns: 2, rows: 2 },
   home: { url: home, columns: 2, rows: 2 },
-  round: { url: round, columns: 3, rows: 1 },
+  round: { url: round, columns: 2, rows: 1 },
+  round18Black: { url: round18Black, columns: 1, rows: 1 },
   homeVariants: { url: homeVariants, columns: 3, rows: 2 },
-  originalVariants: { url: originalVariants, columns: 2, rows: 2 },
   roundVariants: { url: roundVariants, columns: 3, rows: 2 },
+  vappebyGen3: { url: vappebyGen3, columns: 1, rows: 1 },
   portableVariants: { url: portableVariants, columns: 2, rows: 2 },
 }
 
@@ -32,12 +34,12 @@ export const artworkCatalog = {
     variant('kulglass-pink', 'Red-brown / pink', 'kulglassPink', 0, /\b(pink|red|brown)\b/i),
   ],
   kallsup: [
-    variant('kallsup-green', 'Yellow-green', 'original', 2, /\b(yellow|green)\b/i),
-    variant('kallsup-white', 'White', 'originalVariants', 1, /\bwhite\b/i),
-    variant('kallsup-pink', 'Pink', 'originalVariants', 2, /\bpink\b/i),
+    variant('kallsup-green', 'Yellow-green', 'kallsup', 0, /\b(yellow|green)\b/i),
+    variant('kallsup-white', 'White', 'kallsup', 1, /\bwhite\b/i),
+    variant('kallsup-pink', 'Pink', 'kallsup', 2, /\bpink\b/i),
   ],
   vappeby: [
-    variant('vappeby-gen3-black', '8 × 8 in, gen 3 · Black', 'original', 1, /\bgen\s*3\b|\b8\s*[x×]\s*8\b/i, /\bblack\b/i),
+    variant('vappeby-gen3-black', '8 × 8 in, gen 3 · Black', 'vappebyGen3', 0, /\bgen\s*3\b|\b8\s*[x×]\s*8\b/i, /\bblack\b/i),
     variant('vappeby-portable-white', 'Waterproof portable · White', 'portableVariants', 0, /\b(portable|waterproof)\b/i, /\bwhite\b/i),
     variant('vappeby-portable-pink', 'Waterproof portable · Pink', 'portableVariants', 1, /\b(portable|waterproof)\b/i, /\bpink\b/i),
     variant('vappeby-lamp-gray', 'Outdoor speaker lamp · Gray', 'portableVariants', 2, /\b(lamp|outdoor)\b/i, /\bgr[ae]y\b/i),
@@ -68,7 +70,7 @@ export const artworkCatalog = {
     variant('solskydd-8-orange', '8 in · Orange', 'round', 0, /\b8\b/, /\borange\b/i),
     variant('solskydd-8-black', '8 in · Black', 'roundVariants', 0, /\b8\b/, /\bblack\b/i),
     variant('solskydd-8-white', '8 in · White', 'roundVariants', 1, /\b8\b/, /\bwhite\b/i),
-    variant('solskydd-18-black', '18 in · Black', 'round', 2, /\b18\b/, /\bblack\b/i),
+    variant('solskydd-18-black', '18 in · Black', 'round18Black', 0, /\b18\b/, /\bblack\b/i),
     variant('solskydd-18-beige', '18 in · Beige', 'roundVariants', 4, /\b18\b/, /\bbeige\b/i),
     variant('solskydd-18-white', '18 in · White', 'roundVariants', 5, /\b18\b/, /\bwhite\b/i),
   ],
