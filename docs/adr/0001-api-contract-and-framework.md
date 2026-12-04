@@ -2,7 +2,6 @@
 
 * **Status:** accepted (2026-10-09)
 * **Date:** 2026-10-09
-* **Plan:** [v3 — API-first rewrite](../plans/2026-10-09-v3-api-first-rewrite.md)
 
 ## Context
 

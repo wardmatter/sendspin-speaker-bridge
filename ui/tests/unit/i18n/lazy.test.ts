@@ -23,9 +23,9 @@ describe('lazy locales', () => {
     await setLocale('ru')
     expect(i18n.global.locale.value).toBe('ru')
     expect(Object.keys(i18n.global.messages.value)).toContain('ru')
-    expect(i18n.global.t('header.language')).not.toBe('Language')
+    expect(i18n.global.t('login.title')).not.toBe('Sign In')
     await setLocale('en')
-    expect(i18n.global.t('header.language')).toBe('Language')
+    expect(i18n.global.t('login.title')).toBe('Sign In')
   })
 
   it('ignores a locale it has no file for', async () => {

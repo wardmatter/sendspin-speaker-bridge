@@ -45,7 +45,7 @@ describe('named navigation', () => {
       }
     }
     walk(join(__dirname, '../../src'))
-    expect(used.length).toBeGreaterThan(3)
+    expect(used).toEqual(expect.arrayContaining(['home', 'login']))
     expect(used.filter((n) => !known.has(n))).toEqual([])
   })
 })

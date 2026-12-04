@@ -1,17 +1,4 @@
-"""Integration tests for the boot/exit breadcrumb feature.
-
-Covers two surfaces a unit test cannot:
-
-1. **Subprocess crash paths** — spawn a tiny Python script that imports
-   ``BreadcrumbStore``, writes a boot.json, then exits via either
-   ``os._exit(1)`` (uncatchable from atexit) or ``SIGKILL`` (uncatchable
-   period).  The parent then constructs a fresh store against the same
-   directory and asserts ``read_previous().exit_kind`` is correct.
-2. **s6 finish shell block** — execute the breadcrumb-writing portion of
-   ``rootfs/etc/s6-overlay/s6-rc.d/sendspin/finish`` against a temp
-   ``CONFIG_DIR`` and assert that ``exit.json`` parses as valid JSON
-   with the supplied ``exit_code`` / ``exit_signal``.
-"""
+"""Verify Python boot and exit breadcrumbs across real subprocess exits."""
 
 from __future__ import annotations
 
@@ -23,11 +10,8 @@ import sys
 import textwrap
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_ROOT = REPO_ROOT / "src"
-FINISH_SCRIPT = REPO_ROOT / "rootfs" / "etc" / "s6-overlay" / "s6-rc.d" / "sendspin" / "finish"
 
 
 def _spawn_writer(config_dir: Path, *, mode: str) -> subprocess.Popen:
@@ -167,78 +151,6 @@ def test_sigkill_paired_with_exit_json_yields_sigkill(tmp_path: Path):
     assert prev.exit_code == 137
     assert prev.exit_signal == 9
     assert prev.last_phase == "runtime"
-
-
-# ---------------------------------------------------------------------------
-# s6 finish shell block
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.skipif(not FINISH_SCRIPT.exists(), reason="s6 finish script not present in checkout")
-@pytest.mark.parametrize(
-    ("raw_exit_code", "signal", "expected_code"),
-    [
-        # Already-normalised exit code → passes through unchanged.
-        (137, 9, 137),
-        # s6 sentinel for SIGKILL → must normalise to 128+9 = 137.
-        (256, 9, 137),
-        # s6 sentinel for SIGTERM → must normalise to 128+15 = 143.
-        (256, 15, 143),
-        # Plain non-zero exit (no signal) → unchanged.
-        (1, 0, 1),
-        # 256 with no signal (shouldn't happen in practice but the
-        # guard ``[ $SIGNAL -gt 0 ]`` must keep it as-is).
-        (256, 0, 256),
-    ],
-)
-def test_finish_writes_valid_exit_json(tmp_path: Path, raw_exit_code: int, signal: int, expected_code: int):
-    """Execute the in-tree ``finish`` script and verify its breadcrumb output.
-
-    Sources the actual file at ``rootfs/.../sendspin/finish`` rather than a
-    duplicated copy so any drift in the production script is caught
-    immediately.  Stubs out ``sleep`` so the supervisor restart-delay
-    branch returns instantly during tests, and bypasses the
-    ``/command/with-contenv`` shebang (not present outside the container)
-    by sourcing under a plain bash invocation.
-    """
-    env = {**os.environ, "CONFIG_DIR": str(tmp_path)}
-    # ``sleep() { :; }`` shadows both the bash builtin and the binary,
-    # so the script's ``sleep 5`` on the unexpected-exit branch is a
-    # no-op in tests but unchanged in production.
-    wrapper = f"sleep() {{ :; }}; . {FINISH_SCRIPT}"
-    subprocess.run(
-        ["bash", "-c", wrapper, "_", str(raw_exit_code), str(signal)],
-        check=True,
-        env=env,
-        timeout=10,
-    )
-
-    exit_path = tmp_path / "breadcrumbs" / "exit.json"
-    assert exit_path.exists(), "finish script should have written exit.json"
-    payload = json.loads(exit_path.read_text())
-    assert payload["schema_version"] == 1
-    assert payload["exit_code"] == expected_code
-    assert payload["exit_signal"] == signal
-    assert payload["exit_recorded_at"]
-
-
-@pytest.mark.skipif(not FINISH_SCRIPT.exists(), reason="s6 finish script not present in checkout")
-def test_finish_script_passes_bash_n(tmp_path: Path):
-    """Defence in depth: the file in tree must parse cleanly under bash -n."""
-    subprocess.run(["bash", "-n", str(FINISH_SCRIPT)], check=True, timeout=10)
-
-
-@pytest.mark.skipif(not FINISH_SCRIPT.exists(), reason="s6 finish script not present in checkout")
-def test_finish_script_contains_exit_code_normalization():
-    """Cheap explicit guard: the production script must keep the 256→128+signal
-    normalization. ``test_finish_writes_valid_exit_json`` already asserts the
-    behaviour by sourcing the real file, but this string-level assertion
-    surfaces a much clearer failure if the line is accidentally deleted in
-    a refactor.
-    """
-    src = FINISH_SCRIPT.read_text()
-    assert "EXIT_CODE=$((128 + SIGNAL))" in src, "rootfs/.../finish lost the s6 exit-code normalization line"
-    assert "-eq 256" in src, "rootfs/.../finish lost the 256 sentinel guard"
 
 
 # ---------------------------------------------------------------------------

@@ -3,9 +3,8 @@
 Pure data: each ``EntitySpec`` declares one HA entity (one row in HA's entity
 registry).  Two transports consume this catalog without re-deriving it:
 
-- ``services/ha_mqtt_publisher.py`` — turns specs into MQTT discovery payloads.
-- ``custom_components/sendspin_bridge/`` — turns specs into Python entity
-  classes registered with HA core.
+- ``services/ha/ha_mqtt_publisher.py`` builds MQTT discovery payloads.
+- External Home Assistant integrations can consume the REST compatibility API.
 
 **MA-deduplication rule (hard).** Music Assistant's own HA integration already
 exposes ``media_player.<player_name>`` per Sendspin BT speaker with full

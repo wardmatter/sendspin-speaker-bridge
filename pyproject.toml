@@ -33,7 +33,6 @@ dependencies = [
     # services.ha_mqtt_publisher — async MQTT discovery for HA.
     "aiomqtt>=2.0",
     # Transitive minimum-version pins for security fixes.
-    # See requirements.txt for per-CVE rationale; bump alongside pip-audit findings.
     "aiohttp>=3.14.3",
     "pillow>=12.2.0",
     "pygments>=2.20.0",
@@ -41,16 +40,10 @@ dependencies = [
 ]
 
 [tool.uv]
-# Pin the project resolver used by contributors and CI to the same version as
-# Docker and pre-commit. The armv7 Docker fallback installs this version from
-# PyPI because the GHCR image manifest lacks linux/arm/v7.
+# Use the same resolver version for local development and pre-commit.
 required-version = "==0.12.5"
 
 constraint-dependencies = [
-    # piwheels publishes CPython 3.13 armv7 binary wheels for yarl 1.24.2,
-    # 1.24.5 and 1.25.1 but not for every release in between. Keep the cap
-    # at the newest built one so armv7 installs remain compatible with
-    # Docker's `--only-binary :all:` requirement.
     "yarl<=1.25.1",
 ]
 
@@ -75,8 +68,6 @@ dev = [
     # pytest only warns ("Unknown config option: timeout"), so a hung test
     # used to burn CI's 10-minute job budget without naming a culprit.
     "pytest-timeout>=2.3,<3.0",
-    # CI's _test.yml runs pytest with --cov; keep coverage opt-in via the
-    # dev extra so contributors can `uv run pytest --cov=...` locally too.
     "pytest-cov>=5.0,<8.0",
     "ruff==0.16.5",
     "mypy>=1.20.2,<3.0",
@@ -161,8 +152,6 @@ addopts = [
     "--dist=loadfile",
     # NOTE: coverage (`--cov=src/sendspin_bridge ...`) is intentionally
     # NOT in addopts — it adds ~30% overhead and isn't useful locally.
-    # CI's _test.yml passes the cov flags explicitly when it wants the
-    # report.
 ]
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
@@ -183,5 +172,4 @@ exclude = [
     "sendspin-cli/",
     "scripts/",
     # HA-specific code; ships separately via HACS, mypy doesn't have HA stubs.
-    "custom_components/",
 ]

@@ -61,8 +61,7 @@ representative at an online or offline event.
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement:
 
-* **GitHub Issues:** [Open an issue](https://github.com/trudenboy/sendspin-bt-bridge/issues)
-* **Maintainer:** [@trudenboy](https://github.com/trudenboy)
+* **Maintainer:** [@wardmatter](https://github.com/wardmatter)
 
 All complaints will be reviewed and investigated promptly and fairly.
 

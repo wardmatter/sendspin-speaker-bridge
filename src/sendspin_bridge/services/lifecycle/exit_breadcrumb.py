@@ -8,7 +8,7 @@ files under ``<CONFIG_DIR>/breadcrumbs/`` that survive restarts:
 * ``boot.json`` — written incrementally by Python during startup and on
   graceful shutdown.  Captures *what the bridge was doing* (which phase
   it reached, which version, PID, demo mode, etc.).
-* ``exit.json`` — written by the s6 ``finish`` script (rootfs/etc/...).
+* ``exit.json`` — written by the s6 ``finish`` script in the base image.
   Captures *how the supervised process died* — exit code, signal,
   wall-clock timestamp.  Authoritative for SIGKILL / OOM cases where
   Python never gets a chance to run an exit handler.

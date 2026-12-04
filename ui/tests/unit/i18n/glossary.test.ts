@@ -69,23 +69,6 @@ describe('ux glossary', () => {
     expect(hits).toEqual([])
   })
 
-  it('the release action has the same name on every surface', () => {
-    expect((en as any).devices.bulk.release.label).toBe('Release')
-    expect((en as any).speaker.handOver).toMatch(/^Release/)
-    expect((en as any).bluetooth.release).toMatch(/^Release/)
-    expect((ru as any).devices.bulk.release.label).toBe('Освободить')
-    expect((ru as any).speaker.handOver).toMatch(/^Освободить/)
-    expect((en as any).speaker.takeBack).toMatch(/^Reclaim/)
-    expect((ru as any).speaker.takeBack).toMatch(/^Вернуть/)
-  })
-
-  it('power save has the same name on every surface', () => {
-    expect((en as any).devices.bulk.power_save.label).toBe('Power save')
-    expect((ru as any).devices.bulk.power_save.label).toBe('Энергосбережение')
-    expect((en as any).settings.device.idle_mode.options.power_save).toBe('Power save')
-    expect((ru as any).settings.device.idle_mode.options.power_save).toBe('Энергосбережение')
-  })
-
   it('both languages stay in step (same keys)', () => {
     const k = (t: unknown) => flatten(t as Tree).map(([key]) => key).sort()
     expect(k(ru)).toEqual(k(en))

@@ -118,7 +118,7 @@ DEFAULT_CONFIG = {
     "PULSE_LATENCY_MSEC": 600,
     # BT playout sync engine (see the playout sync spec): off = 3.1.0-beta.5 behaviour.
     "PLAYOUT_SYNC": "off",
-    # Air sensor (docs/plans/2026-10-28-air-sensor-design.md): measures when audio leaves over the air;
+    # Air sensor: measures when audio leaves over the air;
     # observes in measure mode, corrects placement in loop mode.  Needs PLAYOUT_SYNC=measure or loop; a change needs a bridge restart.
     "EXPERIMENTAL_AIR_SENSOR": False,
     "PREFER_SBC_CODEC": False,
@@ -192,9 +192,7 @@ DEFAULT_CONFIG = {
     # ``migrate_config_payload`` and ``update_config``.
     "SHOW_TECHNICAL_DETAILS": False,
     # v2.65.0 — Home Assistant integration.  Two transports share one
-    # config namespace; ``mode`` selects which is active.  See
-    # ``services/ha_mqtt_publisher.py`` (B-path) and the
-    # ``custom_components/sendspin_bridge/`` HACS integration (A1-path).
+    # config namespace. ``mode`` selects MQTT discovery or REST compatibility.
     # ``mqtt.broker == "auto"`` triggers Supervisor-side auto-detect of
     # the Mosquitto add-on (see ``services.ha_addon.get_mqtt_addon_credentials``).
     "HA_INTEGRATION": {

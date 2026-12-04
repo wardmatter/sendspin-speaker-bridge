@@ -138,7 +138,7 @@ class HostCardProfiles:
         return {entry["name"] for entry in bt_audio.list_sinks() or ()}
 
 
-#: Where a device is in its Microphone hand-off (CONTEXT.md).  ``none`` — no
+#: Where a device is in its Microphone hand-off.  ``none`` — no
 #: hand-off, the device plays as an output; ``acquiring`` — the card is being
 #: given to HFP; ``microphone`` — the microphone is in use and the Player
 #: rests; ``restoring`` — the card is going back to A2DP; ``restore_failed`` —

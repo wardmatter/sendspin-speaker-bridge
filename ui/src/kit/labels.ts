@@ -7,23 +7,11 @@ import { computed, inject, ref, type ComputedRef, type InjectionKey, type Ref } 
  */
 export interface KitLabels {
   closeDialog: string
-  closeDrawer: string
-  dismissNotification: string
-  removeBadge: string
-  signalPath: string
-  selectAllRows: string
-  clearSearch: string
   loading: string
 }
 
 export const KIT_DEFAULT_LABELS: KitLabels = {
   closeDialog: 'Close dialog',
-  closeDrawer: 'Close drawer',
-  dismissNotification: 'Dismiss notification',
-  removeBadge: 'Remove',
-  signalPath: 'Signal path',
-  selectAllRows: 'Select all rows',
-  clearSearch: 'Clear search',
   loading: 'Loading',
 }
 

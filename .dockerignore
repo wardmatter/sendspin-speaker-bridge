@@ -1,68 +1,16 @@
-# Large dirs not needed in Docker build context
-docs/
-.git/
-deployment/
-speaker-bridge/
-.github/
-.scratch/
-patches/
-.playwright-mcp/
-.wrangler/
-.understand-anything/
-
-# The SPA sources are built in the image's ui stage; their local build
-# output and dependencies are not context.
+*
+!Dockerfile.speaker
+!ui/
+!ui/**
 ui/node_modules/
 ui/dist/
 ui/tests/
-sendspin-cli/
-rnd/
-
-# Python bytecode / build artefacts leaking from local runs
+!src/
+!src/sendspin_bridge/
+!src/sendspin_bridge/**
 **/__pycache__/
-**/*.pyc
-**/*.pyo
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
-
-# Tests
-tests/
-pytest.ini
-dev-requirements.txt
-
-# Documentation
-*.md
-CHANGELOG*
-LICENSE
-
-# Marketing / screenshots
-img/
-ui-redesign-mockup.html
-mobile-375-*
-tablet-*
-bugreport-*.png
-github-issue-snapshot*
-stats-*.png
-ru-*.png
-ghpages-*.png
-social-*.png
-landing-*.png
-config-*.png
-mobile-nav-*.png
-
-# Demo
-demo/
-
-# Dev/compose files
-docker-compose.yml
-.dockerignore
-.gitattributes
-.pre-commit-config.yaml
-.hadolint.yaml
-# pyproject.toml is REQUIRED in the build context (B9 of src-layout
-# migration: Dockerfile does `COPY pyproject.toml /app/` and then
-# `pip install -e /app` so `python -m sendspin_bridge` resolves).
-# Do NOT add pyproject.toml here.
-repository.yaml
-hacs.json
+**/*.py[cod]
+!VERSION
+!entrypoint.sh
+!scripts/
+!scripts/translate_ha_config.py

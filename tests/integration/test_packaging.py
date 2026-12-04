@@ -1,42 +1,5 @@
-import re
 import tomllib
 from pathlib import Path
-
-
-def test_dockerfile_installs_bridge_package_in_builder():
-    """Post-uv migration: the bridge package ships via the builder's
-    `uv pip install --prefix=/install /build`, then arrives in the
-    runtime stage through `COPY --from=builder /install /usr/local`.
-
-    Runtime stage no longer has pip and no longer needs `COPY src/`.
-    """
-    dockerfile = (Path(__file__).resolve().parents[2] / "Dockerfile").read_text()
-
-    # Builder stage installs the package from /build/ via uv.
-    assert "COPY src/ /build/src/" in dockerfile
-    assert "COPY pyproject.toml VERSION /build/" in dockerfile
-    assert "uv pip install --system --no-cache --no-deps --prefix=/install /build" in dockerfile
-
-    # Runtime stage picks up the installed package via the existing /install copy.
-    assert "COPY --from=builder /install /usr/local" in dockerfile
-
-    # Runtime stage must NOT try to install pip-style — pip has been
-    # stripped from the runtime image.
-    assert "pip install --no-deps --no-cache-dir -e /app" not in dockerfile
-    assert "COPY src/ /app/src/" not in dockerfile
-
-
-def test_dockerfile_installs_gstreamer_runtime_libraries():
-    dockerfile = (Path(__file__).resolve().parents[2] / "Dockerfile").read_text()
-
-    for package in (
-        "gstreamer1.0-plugins-base",
-        "gstreamer1.0-pulseaudio",
-        "gir1.2-gstreamer-1.0",
-        "libcairo2",
-        "libgirepository-2.0-0",
-    ):
-        assert package in dockerfile
 
 
 def test_entrypoint_sets_ha_config_dir_before_config_diagnostics():
@@ -79,76 +42,6 @@ def test_entrypoint_reports_component_versions_in_diagnostics_banner():
     # And rendered in the diagnostics banner.
     for label in ("Kernel:", "Python:", "BlueZ:", "Audio Srv:"):
         assert label in entrypoint, f"missing {label!r} in diagnostics banner"
-
-
-def test_dockerfile_installs_gosu_for_runtime_uid_switch():
-    dockerfile = (Path(__file__).resolve().parents[2] / "Dockerfile").read_text()
-
-    assert "gosu" in dockerfile
-
-
-def test_docker_compose_passes_audio_uid_to_container():
-    compose = (Path(__file__).resolve().parents[2] / "docker-compose.yml").read_text()
-
-    assert "- AUDIO_UID=${AUDIO_UID:-1000}" in compose
-    assert "- AUDIO_GID=${AUDIO_GID:-1000}" in compose
-
-
-def test_rpi_check_mentions_container_uid_audio_troubleshooting():
-    script = (Path(__file__).resolve().parents[2] / "deployment" / "raspberry-pi" / "check.sh").read_text()
-
-    assert "auto-run the bridge process as AUDIO_UID" in script
-    assert "docker exec sendspin-client ps -o user:20,pid,command -C python3" in script
-    assert "docker logs --tail 80 sendspin-client" in script
-
-
-def test_requirements_pin_aiosendspin_for_all_architectures():
-    requirements = (Path(__file__).resolve().parents[2] / "requirements.txt").read_text()
-
-    assert re.search(r"aiosendspin(\[server\])?==\d+\.\d+\.\d+", requirements), (
-        "aiosendspin must be pinned in requirements.txt"
-    )
-
-
-def test_dockerfile_installs_requirements_without_sendspin_package():
-    dockerfile = (Path(__file__).resolve().parents[2] / "Dockerfile").read_text()
-
-    assert '"aiosendspin~=4.3"' not in dockerfile
-    assert "gstreamer1.0-pulseaudio" in dockerfile
-    assert "sendspin==" not in dockerfile
-    assert "SENDSPIN_VERSION" not in dockerfile
-
-
-def test_render_demo_pins_aiosendspin_without_sendspin():
-    root = Path(__file__).resolve().parents[2]
-    pyproject = tomllib.loads((root / "pyproject.toml").read_text())
-    runtime = pyproject["project"]["dependencies"]
-    aiosendspin = next(requirement for requirement in runtime if requirement.startswith("aiosendspin=="))
-    demo = (root / "requirements-demo.txt").read_text()
-    render = (root / "render.yaml").read_text()
-
-    assert not re.search(r"^sendspin(?:\[.*\])?[=<>~]", demo, re.MULTILINE)
-    assert aiosendspin in demo
-    assert "pip install --no-deps sendspin" not in render
-
-
-def test_ci_verifies_locked_dev_tool_versions():
-    root = Path(__file__).resolve().parents[2]
-    lint = (root / ".github" / "workflows" / "_lint.yml").read_text()
-    test = (root / ".github" / "workflows" / "_test.yml").read_text()
-
-    for workflow in (lint, test):
-        assert "uv sync --locked --extra dev" in workflow
-        assert "scripts/check_locked_dev_tools.py" in workflow
-        assert "uv sync --frozen --extra dev" not in workflow
-
-
-def test_lint_ci_installs_native_pygobject_build_dependencies():
-    lint = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "_lint.yml").read_text()
-
-    assert lint.index("Install system dependencies") < lint.index("uv sync --locked --extra dev")
-    for package in ("libcairo2-dev", "libgirepository-2.0-dev", "pkg-config"):
-        assert package in lint
 
 
 def test_wheel_ships_the_sync_core():

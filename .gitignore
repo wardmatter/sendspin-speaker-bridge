@@ -35,9 +35,6 @@ env/
 .DS_Store
 Thumbs.db
 
-# Docker
-# .dockerignore  ← removed: this file should be committed
-
 # Config
 config.json
 *.log
@@ -78,6 +75,5 @@ ui/dist/
 .ux-tools/
 .npmcache/
 
-# Release-worktree scratch (local simulation of main/tag builds)
-.worktrees/
+# uv cache
 .uvcache/

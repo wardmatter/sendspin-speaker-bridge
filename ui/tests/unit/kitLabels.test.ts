@@ -3,8 +3,6 @@ import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import SbDialog from '@/kit/SbDialog.vue'
-import SbDrawer from '@/kit/SbDrawer.vue'
-import SbToast from '@/kit/SbToast.vue'
 import { KIT_LABELS_KEY, kitLabelsFrom } from '@/kit/labels'
 import en from '@/i18n/locales/en.json'
 import ru from '@/i18n/locales/ru.json'
@@ -21,10 +19,6 @@ describe('kit labels', () => {
     const provide = { [KIT_LABELS_KEY as symbol]: ref({ ...kitLabelsFrom((k) => `x:${k}`) }) }
     const dialog = mount(SbDialog, { props: { modelValue: true, title: 'T' }, global: { stubs, provide } })
     expect(dialog.get('[data-testid="dialog-close-btn"]').attributes('aria-label')).toBe('x:kit.closeDialog')
-    const drawer = mount(SbDrawer, { props: { modelValue: true, title: 'T' }, global: { stubs, provide } })
-    expect(drawer.get('[data-testid="drawer-close-btn"]').attributes('aria-label')).toBe('x:kit.closeDrawer')
-    const toast = mount(SbToast, { props: { id: 1, message: 'm' }, global: { provide } })
-    expect(toast.get('[data-testid="toast-close-btn"]').attributes('aria-label')).toBe('x:kit.dismissNotification')
   })
 
   it('are translated in Russian', () => {
