@@ -21,11 +21,15 @@ For Home Assistant installations whose Core password login uses a custom address
 
 ## Speaker settings
 
-Open a speaker card's settings to change the speaker name or enter a delay offset in milliseconds. A KULGLASS detected by name starts at 403 ms. An explicit delay remains editable, including 0 ms. On first connect the bridge uses the Bluetooth transport's reported volume, or 10% if the speaker supplies no value. Later connections use the saved volume. Adapter names in Bridge settings apply inside the app.
+Open a speaker card's settings to change the speaker name or enter a delay offset in milliseconds. Known speakers can start with a community-contributed preset. KULGLASS starts at 403 ms and VAPPEBY 20 Gen 3 starts at 200 ms. The bridge can use a generation or size clue when part of the model name is missing. A family name shared by different models keeps the automatic timing behavior until there is enough evidence. A preset can replace an automatic estimate and leaves explicit offsets and calibrations intact. On first connect the bridge uses the Bluetooth transport's reported volume, or 10% if the speaker supplies no value. Later connections use the saved volume. Adapter names in Bridge settings apply inside the app. **Bridge settings → Appearance** offers Automatic, Dark and Light. Automatic follows the browser preference and the selection is saved in that browser.
 
 Artwork is matched for KULGLASS, VAPPEBY, KALLSUP, NATTBAD, BLOMPRAKT, GREJSIMOJS, BADKRUKA and SOLSKYDD. Choose a different color or size from the same series in the speaker's settings. The transparent artwork was generated from IKEA product references. Each variant uses Material Design 3 tonal colors extracted from its image for the card's background and text. See the [IKEA US Bluetooth speaker catalog](https://www.ikea.com/us/en/cat/bluetooth-speakers-46193/) and [VAPPEBY buying guide](https://www.ikea.com/us/en/files/pdf/1b/5c/1b5cedbf/vappeby_oct_2025.pdf).
 
 To measure an offset, open **Speaker settings → Measure with microphone**. Connect a USB or other ALSA microphone to the bridge host and place it near the Bluetooth speaker. Play the test clicks while music is paused. The bridge compares the audio output monitor and the microphone on a common clock. The result estimates the delay from the host audio output to sound in the room, including the connected Bluetooth path. Select **Use as offset** and save to apply the result. The audio samples stay in memory for the duration of the test.
+
+## Contributing delay measurements
+
+Add an entry to [speaker-delay-presets.json](src/sendspin_bridge/config/speaker-delay-presets.json) with the model, Bluetooth family, measured offset in milliseconds and the measurement source. Add a generation and a size in centimeters when other models share the family name. Use aliases for unambiguous hardware identifiers and provide the measurement method or a product reference when available. Only use a family-wide entry when the measurement applies across that family.
 
 ## Development
 

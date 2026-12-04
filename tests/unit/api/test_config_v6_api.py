@@ -579,3 +579,28 @@ def test_ikea_artwork_round_trips_without_reconfiguring_the_speaker(client, tmp_
     player = _disk(tmp_path)["players"][0]
     assert player["artwork_series"] == "solskydd"
     assert player["artwork_variant"] == "solskydd-18-white"
+
+
+def test_new_speaker_uses_vappeby_model_preset(client, tmp_path):
+    name = "IKEA VAPPEBY_20_GEN3"
+    mac = "AA:BB:CC:DD:EE:09"
+    payload = client.get("/api/v1/config").json()
+    payload["players"].append(
+        {"name": "Study speaker", "advertised_name": name, "backend": {"type": "bluetooth_a2dp", "mac": mac}}
+    )
+    assert client.put("/api/v1/config", json=payload).status_code == 200
+    speaker = _disk(tmp_path)["players"][-1]
+    assert (speaker["static_delay_ms"], speaker["static_delay_source"]) == (200, "preset")
+
+
+def test_existing_speaker_uses_model_preset_only_for_automatic_timing(client, tmp_path):
+    stored = _disk(tmp_path)
+    stored["players"][0].update(
+        advertised_name="VAPPEBY 20 Gen 3", static_delay_ms=125, static_delay_source="codec_fallback"
+    )
+    stored["players"][1].update(advertised_name="VAPPEBY 20 Gen 3", static_delay_ms=0, static_delay_source="manual")
+    (tmp_path / "config.json").write_text(json.dumps(stored))
+
+    first, second, *_ = client.get("/api/v1/config").json()["players"]
+    assert (first["static_delay_ms"], first["static_delay_source"]) == (200, "preset")
+    assert (second["static_delay_ms"], second["static_delay_source"]) == (0, "manual")

@@ -34,7 +34,7 @@ from sendspin_bridge.config import (
     resolve_web_port,
     write_config_file,
 )
-from sendspin_bridge.config.migration import apply_speaker_delay_preset
+from sendspin_bridge.config.speaker_presets import apply_speaker_delay_preset
 from sendspin_bridge.services import (
     bt_remove_device as _bt_remove_device,
 )

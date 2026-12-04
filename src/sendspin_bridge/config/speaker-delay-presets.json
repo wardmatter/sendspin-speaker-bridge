@@ -1,0 +1,19 @@
+[
+  {
+    "model": "IKEA KULGLASS",
+    "family": "KULGLASS",
+    "delay_ms": 403,
+    "source": "Community-reported offset"
+  },
+  {
+    "model": "IKEA VAPPEBY 20 Gen 3",
+    "family": "VAPPEBY",
+    "generation": 3,
+    "size_cm": 20,
+    "aliases": ["E2036"],
+    "exclude_words": ["lamp", "outdoor", "peanut", "portable", "waterproof"],
+    "delay_ms": 200,
+    "source": "Community-reported offset",
+    "model_reference": "https://www.ikea.com/pdoc/00019_2385052_3_2.pdf#page=13"
+  }
+]

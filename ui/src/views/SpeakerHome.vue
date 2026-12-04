@@ -5,6 +5,7 @@ import { getConfig, saveConfig } from '@/api/config'
 import { reconnectDevice, removeDevice, setDeviceEnabled, setManagement, wakeDevice } from '@/api/devices'
 import { setMute, setVolume } from '@/api/playback'
 import type { Adapter, BridgeConfig, Device } from '@/api/types'
+import { useTheme } from '@/composables/useTheme'
 import { SbDialog } from '@/kit'
 import { useBridgeStore } from '@/stores/bridge'
 import { useJobsStore } from '@/stores/jobs'
@@ -12,6 +13,7 @@ import SpeakerSetup from '@/components/bluetooth/SpeakerSetup.vue'
 import SpeakerDelayMeasure from '@/components/bluetooth/SpeakerDelayMeasure.vue'
 import { artworkCardStyle, artworkOptions, artworkSeries, artworkStyle, matchingArtwork } from '@/speakers/artwork'
 
+const { mode: themeMode } = useTheme()
 const bridge = useBridgeStore()
 const jobs = useJobsStore()
 const speakers = computed(() => bridge.devices.filter((device) => device.bluetooth))
@@ -276,22 +278,32 @@ function confirmRemove() {
     </main>
     <SpeakerSetup v-model="adding" />
     <SbDialog v-model="settings" title="Bridge settings">
-      <form class="setup-content setup-form" @submit.prevent="updateSettings">
-        <label for="speaker-server">Sendspin server</label>
-        <input id="speaker-server" v-model="server" :disabled="settingBusy" placeholder="auto" autocomplete="off" />
-        <p>Use <strong>auto</strong> for local discovery, or enter the server hostname or IP address.</p>
-        <fieldset v-if="bridge.adapters.length" class="adapter-settings">
-          <legend>Bluetooth adapters</legend>
-          <template v-for="adapter in bridge.adapters" :key="adapterKey(adapter)">
-            <label :for="`adapter-name-${adapter.id}`">{{ adapter.id }} · {{ adapter.mac }}</label>
-            <input :id="`adapter-name-${adapter.id}`" v-model="adapterNames[adapterKey(adapter)]"
-              :disabled="settingBusy" :placeholder="adapter.name" maxlength="64" autocomplete="off" />
-          </template>
-        </fieldset>
-        <button type="submit" class="speaker-action primary full" :disabled="settingBusy">Save settings</button>
-        <p v-if="settingError" role="alert" class="speaker-error">{{ settingError }}</p>
-        <p v-if="appliedSettings" role="status">Saved.</p>
-      </form>
+      <div class="setup-content">
+        <div class="setup-form">
+          <label for="bridge-theme">Appearance</label>
+          <select id="bridge-theme" v-model="themeMode">
+            <option value="auto">Automatic (browser)</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </div>
+        <form class="setup-form" @submit.prevent="updateSettings">
+          <label for="speaker-server">Sendspin server</label>
+          <input id="speaker-server" v-model="server" :disabled="settingBusy" placeholder="auto" autocomplete="off" />
+          <p>Use <strong>auto</strong> for local discovery, or enter the server hostname or IP address.</p>
+          <fieldset v-if="bridge.adapters.length" class="adapter-settings">
+            <legend>Bluetooth adapters</legend>
+            <template v-for="adapter in bridge.adapters" :key="adapterKey(adapter)">
+              <label :for="`adapter-name-${adapter.id}`">{{ adapter.id }} · {{ adapter.mac }}</label>
+              <input :id="`adapter-name-${adapter.id}`" v-model="adapterNames[adapterKey(adapter)]"
+                :disabled="settingBusy" :placeholder="adapter.name" maxlength="64" autocomplete="off" />
+            </template>
+          </fieldset>
+          <button type="submit" class="speaker-action primary full" :disabled="settingBusy">Save settings</button>
+          <p v-if="settingError" role="alert" class="speaker-error">{{ settingError }}</p>
+          <p v-if="appliedSettings" role="status">Saved.</p>
+        </form>
+      </div>
     </SbDialog>
     <SbDialog :model-value="!!editing" :closable="!speakerBusy && !measuring" :persistent="speakerBusy || measuring" title="Speaker settings"
       @update:model-value="(value) => { if (!value) editing = null }">

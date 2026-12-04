@@ -11,6 +11,7 @@
 }
 :root.dark, :root[data-theme='dark'] {
   --speaker-surface: #14201d;
+  --speaker-artwork-dark-base: #343b39;
   --speaker-card: #1e2d29;
   --speaker-tint: #2d423a;
   --speaker-ink: #f3f2ec;
@@ -51,9 +52,10 @@
   --speaker-tint: color-mix(in srgb, var(--speaker-ink) 9%, var(--speaker-card));
   --speaker-accent: var(--speaker-ink);
   --speaker-accent-text: var(--speaker-card);
+  color: var(--speaker-ink);
 }
 :root:is(.dark, [data-theme='dark']) .speaker-card.has-artwork {
-  --speaker-card: var(--artwork-dark);
+  --speaker-card: color-mix(in srgb, var(--speaker-artwork-dark-base) 70%, var(--artwork-dark));
   --speaker-ink: var(--artwork-light);
 }
 .card-stage { position: relative; display: grid; place-items: center; height: 146px; border-radius: 17px; background: var(--speaker-tint); }
@@ -61,7 +63,7 @@
 .card-art { display: grid; place-items: center; width: 132px; height: 132px; color: var(--speaker-accent); background-repeat: no-repeat; }
 .speaker-artwork-picker { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: center; }
 .speaker-artwork-picker .card-art { width: 56px; height: 56px; border-radius: 10px; background-color: var(--artwork-light, var(--speaker-tint)); }
-:root:is(.dark, [data-theme='dark']) .speaker-artwork-picker .card-art { background-color: var(--artwork-dark, var(--speaker-tint)); }
+:root:is(.dark, [data-theme='dark']) .speaker-artwork-picker .card-art { background-color: color-mix(in srgb, var(--speaker-artwork-dark-base) 70%, var(--artwork-dark, var(--speaker-tint))); }
 .delay-measurement { display: grid; gap: 12px; border-top: 1px solid var(--speaker-border); padding-block: 12px 4px; }
 .delay-measurement > .speaker-action { justify-self: start; }
 .measurement-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

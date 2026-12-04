@@ -22,11 +22,8 @@ const homeAssistant = ref<HomeAssistantTheme | null>(null)
 /** Running inside Home Assistant's panel (ingress). */
 const embedded = computed(() => homeAssistant.value !== null)
 
-function applyTheme() {
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-  // "Auto" follows Home Assistant inside its panel, the browser elsewhere.
-  const autoDark = homeAssistant.value ? homeAssistant.value.dark : prefersDark
-  const isDark = mode.value === 'dark' || (mode.value === 'auto' && autoDark)
+function applyTheme(prefersDark: boolean) {
+  const isDark = mode.value === 'dark' || (mode.value === 'auto' && prefersDark)
   resolved.value = isDark ? 'dark' : 'light'
 
   const root = document.documentElement
@@ -74,8 +71,11 @@ export function useTheme() {
   if (!initialized) {
     initialized = true
     followHomeAssistant()
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme)
-    watchEffect(applyTheme)
+    // An ingress frame can inherit its own media-query result from HA's CSS.
+    const browser = (hostDocument()?.defaultView ?? window).matchMedia('(prefers-color-scheme: dark)')
+    const update = () => applyTheme(browser.matches)
+    browser.addEventListener('change', update)
+    watchEffect(update)
   }
 
   return { mode, resolved, homeAssistant, embedded, toggleTheme }

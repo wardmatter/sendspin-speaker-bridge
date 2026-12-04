@@ -1,6 +1,6 @@
 ---
 name: IKEA Speaker Sendspin Bridge
-version: "0.3.1"
+version: "0.3.2"
 slug: speaker_bridge
 description: Connect Bluetooth speakers to Sendspin with a guided setup.
 url: https://github.com/wardmatter/sendspin-speaker-bridge
