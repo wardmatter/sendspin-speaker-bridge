@@ -177,7 +177,7 @@ def normalize_device_settings(device: dict) -> None:
     ``power_save_delay_seconds`` converted. Never raises. ``static_delay_ms``
     range is left to the caller (migration clamps it, validation rejects it).
     """
-    if "static_delay_ms" in device and not device.get("static_delay_source"):
+    if device.get("static_delay_ms") is not None and not device.get("static_delay_source"):
         device["static_delay_source"] = "legacy"
     for latency_key in ("required_lead_time_ms", "min_buffer_ms"):
         if latency_key not in device:

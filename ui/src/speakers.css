@@ -43,7 +43,7 @@
 .speaker-action.full { width: 100%; }
 .speaker-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit,minmax(min(100%, 260px),1fr)); }
 .speaker-card, .speaker-empty { background: var(--speaker-card); border: 1px solid var(--speaker-border); border-radius: 24px; }
-.speaker-card { padding: 14px; display: grid; grid-template-rows: auto auto 1fr auto; gap: 14px; min-width: 0; }
+.speaker-card { padding: 14px; display: grid; grid-template-rows: auto auto 1fr auto; gap: 14px; min-width: 0; background: var(--speaker-tint); }
 .speaker-card.has-artwork {
   --speaker-card: var(--artwork-light);
   --speaker-ink: var(--artwork-light-text);
@@ -52,14 +52,14 @@
   --speaker-tint: color-mix(in srgb, var(--speaker-ink) 9%, var(--speaker-card));
   --speaker-accent: var(--speaker-ink);
   --speaker-accent-text: var(--speaker-card);
+  background: var(--speaker-card);
   color: var(--speaker-ink);
 }
 :root:is(.dark, [data-theme='dark']) .speaker-card.has-artwork {
   --speaker-card: color-mix(in srgb, var(--speaker-artwork-dark-base) 70%, var(--artwork-dark));
   --speaker-ink: var(--artwork-light);
 }
-.card-stage { position: relative; display: grid; place-items: center; height: 146px; border-radius: 17px; background: var(--speaker-tint); }
-.speaker-card.has-artwork .card-stage { background: transparent; }
+.card-stage { position: relative; display: grid; place-items: center; height: 146px; }
 .card-art { display: grid; place-items: center; width: 132px; height: 132px; color: var(--speaker-accent); background-repeat: no-repeat; }
 .speaker-artwork-picker { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: center; }
 .speaker-artwork-picker .card-art { width: 56px; height: 56px; border-radius: 10px; background-color: var(--artwork-light, var(--speaker-tint)); }

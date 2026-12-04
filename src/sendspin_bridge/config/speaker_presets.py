@@ -9,11 +9,11 @@ from functools import cache
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
-_GENERATION = re.compile(r"\bgen(?:eration)? (\d+)\b")
+_GENERATION = re.compile(r"\b(?:gen(?:eration)? (\d+)|(\d+) (?:st|nd|rd|th) gen(?:eration)?)\b")
 _DIMENSIONS = re.compile(r"\b(\d{1,3})(?: (?:in|inch|inches|cm))? x \1(?: (in|inch|inches|cm))?\b")
 _WIDTH = re.compile(r"\b(\d{1,3}) (in|inch|inches|cm)\b")
 _BARE_WIDTH = re.compile(r"\d{1,3}")
-_AUTOMATIC_SOURCES = frozenset({"auto_pending", "bluez_delay_report", "codec_fallback"})
+_AUTOMATIC_SOURCES = ("auto_pending", "bluez_delay_report", "codec_fallback")
 
 
 class SpeakerPreset(TypedDict):
@@ -24,6 +24,7 @@ class SpeakerPreset(TypedDict):
     generation: NotRequired[int]
     size_cm: NotRequired[int]
     aliases: NotRequired[list[str]]
+    artwork_variants: NotRequired[list[str]]
     exclude_words: NotRequired[list[str]]
     model_reference: NotRequired[str]
 
@@ -58,7 +59,7 @@ def _size_cm(label: str, family: str) -> int | None:
 def _match_label(label: str) -> tuple[int | None, bool]:
     """Return the unique best delay and whether this label identified a variant."""
     generation_match = _GENERATION.search(label)
-    generation = int(generation_match[1]) if generation_match else None
+    generation = int(generation_match[1] or generation_match[2]) if generation_match else None
     without_generation = " ".join(_GENERATION.sub("", label).split())
     candidates: list[tuple[int, int]] = []
     has_model_evidence = False
@@ -97,26 +98,32 @@ def _match_label(label: str) -> tuple[int | None, bool]:
     return (next(iter(delays)) if len(delays) == 1 else None), True
 
 
-def find_speaker_delay_preset(advertised_name: str = "", display_name: str = "") -> int | None:
-    """Prefer Bluetooth identity over the editable title when it identifies a variant."""
-    for name in (advertised_name, display_name):
-        if name:
-            delay, has_model_evidence = _match_label(_normalize(name))
-            if has_model_evidence:
-                return delay
-    return None
+def find_speaker_delay_preset(
+    advertised_name: str = "", display_name: str = "", *, artwork_variant: str = ""
+) -> int | None:
+    """Use the advertised model, a selected model, or the editable title in that order."""
+    delay, identified = _match_label(_normalize(advertised_name))
+    if identified:
+        return delay
+    if artwork_variant:
+        for preset in _presets():
+            if artwork_variant in preset.get("artwork_variants", []):
+                return preset["delay_ms"]
+    return _match_label(_normalize(display_name))[0]
 
 
 def apply_speaker_delay_preset(device: dict) -> bool:
     """Replace an automatic estimate with a model preset, preserving explicit offsets."""
     source = device.get("static_delay_source")
-    if source not in (None, "", "default") and source not in _AUTOMATIC_SOURCES:
-        return False
-    if device.get("static_delay_ms") is not None and source not in _AUTOMATIC_SOURCES:
+    offset = device.get("static_delay_ms")
+    missing = offset is None and source in (None, "", "default", "legacy")
+    default_zero = offset == 0 and source == "default"
+    if not (missing or default_zero or source in _AUTOMATIC_SOURCES):
         return False
     delay = find_speaker_delay_preset(
         str(device.get("advertised_name") or ""),
         str(device.get("name") or device.get("player_name") or ""),
+        artwork_variant=str(device.get("artwork_variant") or ""),
     )
     if delay is None:
         return False

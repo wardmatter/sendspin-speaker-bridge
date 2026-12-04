@@ -581,12 +581,13 @@ def test_ikea_artwork_round_trips_without_reconfiguring_the_speaker(client, tmp_
     assert player["artwork_variant"] == "solskydd-18-white"
 
 
-def test_new_speaker_uses_vappeby_model_preset(client, tmp_path):
+@pytest.mark.parametrize("timing", [{}, {"static_delay_ms": None}])
+def test_new_speaker_uses_vappeby_model_preset(client, tmp_path, timing):
     name = "IKEA VAPPEBY_20_GEN3"
     mac = "AA:BB:CC:DD:EE:09"
     payload = client.get("/api/v1/config").json()
     payload["players"].append(
-        {"name": "Study speaker", "advertised_name": name, "backend": {"type": "bluetooth_a2dp", "mac": mac}}
+        {"name": "Study speaker", "advertised_name": name, "backend": {"type": "bluetooth_a2dp", "mac": mac}, **timing}
     )
     assert client.put("/api/v1/config", json=payload).status_code == 200
     speaker = _disk(tmp_path)["players"][-1]
@@ -604,3 +605,28 @@ def test_existing_speaker_uses_model_preset_only_for_automatic_timing(client, tm
     first, second, *_ = client.get("/api/v1/config").json()["players"]
     assert (first["static_delay_ms"], first["static_delay_source"]) == (200, "preset")
     assert (second["static_delay_ms"], second["static_delay_source"]) == (0, "manual")
+
+
+def test_existing_speakers_fill_defaults_and_selected_model_without_unpairing(client, tmp_path, monkeypatch):
+    from sendspin_bridge.application import config as config_uc
+    from sendspin_bridge.services.infrastructure.config_diff import ActionKind
+
+    stored = _disk(tmp_path)
+    stored["players"][0].update(advertised_name="KULGLASS", static_delay_ms=0, static_delay_source="default")
+    stored["players"][1].update(advertised_name="VAPPEBY", static_delay_ms=0, static_delay_source="auto_pending")
+    (tmp_path / "config.json").write_text(json.dumps(stored))
+    monkeypatch.setattr(config_uc, "_bt_remove_device", lambda *_: pytest.fail("Do not unpair existing speakers"))
+    actions = []
+    real_diff = config_uc.diff_configs
+    monkeypatch.setattr(config_uc, "diff_configs", lambda a, b: actions.extend(real_diff(a, b)) or actions)
+
+    payload = client.get("/api/v1/config").json()
+    assert payload["players"][0]["static_delay_ms"] == 403
+    payload["players"][1]["artwork_variant"] = "vappeby-gen3-black"
+    assert client.put("/api/v1/config", json=payload).status_code == 200
+
+    first, second, *_ = _disk(tmp_path)["players"]
+    assert (first["static_delay_ms"], first["static_delay_source"]) == (403, "preset")
+    assert (second["static_delay_ms"], second["static_delay_source"]) == (200, "preset")
+    assert [(action.kind, action.mac) for action in actions] == [(ActionKind.HOT_APPLY, B)]
+    assert _disk(tmp_path)["PLAYER_STATE"] == stored["PLAYER_STATE"]

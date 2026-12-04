@@ -29,7 +29,7 @@ To measure an offset, open **Speaker settings → Measure with microphone**. Con
 
 ## Contributing delay measurements
 
-Add an entry to [speaker-delay-presets.json](src/sendspin_bridge/config/speaker-delay-presets.json) with the model, Bluetooth family, measured offset in milliseconds and the measurement source. Add a generation and a size in centimeters when other models share the family name. Use aliases for unambiguous hardware identifiers and provide the measurement method or a product reference when available. Only use a family-wide entry when the measurement applies across that family.
+Add an entry to [speaker-delay-presets.json](src/sendspin_bridge/config/speaker-delay-presets.json) with the model, Bluetooth family, measured offset in milliseconds and the measurement source. Add a generation and a size in centimeters when other models share the family name. Use aliases for unambiguous hardware identifiers and provide the measurement method or a product reference when available. Only use a family-wide entry when the measurement applies across that family. The optional `artwork_variants` list supplies model IDs when the user explicitly selects an illustration and the advertised name does not identify the model.
 
 ## Development
 

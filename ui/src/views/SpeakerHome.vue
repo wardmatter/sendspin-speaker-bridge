@@ -32,6 +32,7 @@ const adapterNames = ref<Record<string, string>>({})
 const editing = ref<Device | null>(null)
 const speakerName = ref('')
 const delay = ref<number | ''>(0)
+const initialDelay = ref(0)
 const speakerError = ref('')
 const speakerBusy = ref(false)
 const measuring = ref(false)
@@ -61,13 +62,33 @@ function adapterName(device: Device) {
   return adapter?.name || current.name || current.hci || 'Bluetooth'
 }
 
-function openSpeakerSettings(device: Device) {
+function speakerPlayerIndex(players: NonNullable<BridgeConfig['players']>, device: Device) {
+  return players.findIndex((player) => player.id === device.config_id || (
+    player.backend.type === 'bluetooth_a2dp' && player.backend.mac.toUpperCase() === device.bluetooth?.mac?.toUpperCase()
+  ))
+}
+
+async function openSpeakerSettings(device: Device) {
   editing.value = device
   speakerName.value = device.name || ''
-  delay.value = Math.round(device.audio.static_delay_ms)
+  initialDelay.value = Math.round(device.audio.static_delay_ms)
+  delay.value = initialDelay.value
   measuredDelay.value = null
   artworkVariant.value = artworkOptions(device).find((option) => option.id === device.bluetooth?.artwork_variant)?.id || ''
   speakerError.value = ''
+  speakerBusy.value = true
+  try {
+    const players = (await getConfig()).players ?? []
+    const player = players[speakerPlayerIndex(players, device)]
+    if (player?.static_delay_ms != null) {
+      initialDelay.value = Math.round(player.static_delay_ms)
+      delay.value = initialDelay.value
+    }
+  } catch (cause) {
+    speakerError.value = cause instanceof Error ? cause.message : String(cause)
+  } finally {
+    speakerBusy.value = false
+  }
 }
 
 function useMeasuredDelay(offset: number) {
@@ -85,9 +106,7 @@ async function saveSpeakerSettings() {
   try {
     const config = await getConfig()
     const players = [...(config.players ?? [])]
-    const index = players.findIndex((player) => player.id === device.config_id || (
-      player.backend.type === 'bluetooth_a2dp' && player.backend.mac.toUpperCase() === device.bluetooth?.mac?.toUpperCase()
-    ))
+    const index = speakerPlayerIndex(players, device)
     const player = players[index]
     if (!player) throw new Error('This speaker is no longer configured.')
     players[index] = { ...player, name }
@@ -97,7 +116,7 @@ async function saveSpeakerSettings() {
       players[index].artwork_variant = choices.value.find((option) => option.id === artworkVariant.value)?.id ?? null
     }
     const measured = measuredDelay.value === offset
-    if (measured || offset !== Math.round(device.audio.static_delay_ms)) {
+    if (measured || offset !== initialDelay.value) {
       Object.assign(players[index], {
         static_delay_ms: offset,
         static_delay_source: measured ? 'microphone_calibration' : 'manual',

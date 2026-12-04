@@ -2,6 +2,7 @@
   {
     "model": "IKEA KULGLASS",
     "family": "KULGLASS",
+    "artwork_variants": ["kulglass-green", "kulglass-pink"],
     "delay_ms": 403,
     "source": "Community-reported offset"
   },
@@ -11,6 +12,7 @@
     "generation": 3,
     "size_cm": 20,
     "aliases": ["E2036"],
+    "artwork_variants": ["vappeby-gen3-black"],
     "exclude_words": ["lamp", "outdoor", "peanut", "portable", "waterproof"],
     "delay_ms": 200,
     "source": "Community-reported offset",

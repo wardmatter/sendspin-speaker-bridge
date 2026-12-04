@@ -912,7 +912,7 @@ def save_config(config: dict, *, expected_revision: str | None = None) -> dict:
     # explicit value from a speaker which omitted delay altogether.
     incoming_delay_intent = {
         normalize_mac(player["backend"].get("mac")): {
-            "has_delay": "static_delay_ms" in player,
+            "has_delay": player.get("static_delay_ms") is not None,
             "has_source": bool(player.get("static_delay_source")),
         }
         for player in (payload_players if isinstance(payload_players, list) else [])
@@ -1206,7 +1206,7 @@ def save_config(config: dict, *, expected_revision: str | None = None) -> dict:
                 continue
             if intent.get("has_delay"):
                 new_device["static_delay_source"] = "manual"
-            elif not apply_speaker_delay_preset(new_device):
+            else:
                 new_device["static_delay_ms"] = 0
                 new_device["static_delay_source"] = "auto_pending"
 
@@ -1243,6 +1243,10 @@ def save_config(config: dict, *, expected_revision: str | None = None) -> dict:
         )
         if supplied_players and revision is None:
             keep_player_timing(players, stored_players)
+        if supplied_players:
+            for player in players:
+                if player["backend"]["type"] == BLUETOOTH:
+                    apply_speaker_delay_preset(player)
         from sendspin_bridge.services.audio.speaker_timing import refuse_config_timing_changes
 
         timing_owners = refuse_config_timing_changes(stored_players, players)
