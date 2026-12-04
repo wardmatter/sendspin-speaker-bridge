@@ -4,6 +4,8 @@
 
 这是一个主要为 **宜家蓝牙音响**设计的 Home Assistant 加载项。Sendspin 服务器可以通过经典蓝牙在这些音响上播放音频。其他支持 A2DP 的蓝牙音响也可以连接，界面会显示通用音响卡片。
 
+![音响界面演示，展示 KULGLASS、VAPPEBY 20 Gen 3 和 NATTBAD 三张卡片](docs/images/speaker-bridge-demo.webp)
+
 ## 安装与配对
 
 需要运行在 AMD64 或 ARM64 上的 Home Assistant OS、一个 Home Assistant 可用的蓝牙适配器，以及一台 Sendspin 服务器。

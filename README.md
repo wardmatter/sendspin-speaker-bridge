@@ -4,6 +4,8 @@
 
 A Home Assistant add-on built primarily for **IKEA Bluetooth speakers**. It lets a Sendspin server play audio through them over classic Bluetooth. Other A2DP Bluetooth speakers can also connect and use a generic speaker card.
 
+![Demo of the speaker dashboard with KULGLASS, VAPPEBY 20 Gen 3, and NATTBAD cards](docs/images/speaker-bridge-demo.webp)
+
 ## Install and pair
 
 Requires Home Assistant OS on AMD64 or ARM64, a Bluetooth adapter available to Home Assistant, and a Sendspin server.
