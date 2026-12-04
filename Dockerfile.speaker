@@ -1,9 +1,13 @@
-FROM --platform=$BUILDPLATFORM node:22.20.0-slim AS web
+ARG WEB_BUILD_PLATFORM=$BUILDPLATFORM
+FROM --platform=$WEB_BUILD_PLATFORM node:22.20.0-slim AS web
 WORKDIR /ui
 COPY ui/package.json ui/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY ui/ ./
 RUN npm run build
+
+FROM scratch AS web-dist
+COPY --from=web /ui/dist/ /
 
 # Reuse the pinned upstream runtime, including its audio libraries and HA OS
 # service entry point. The fork's Python package and web build replace the app.

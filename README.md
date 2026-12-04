@@ -4,7 +4,7 @@ Sendspin Bridge connects classic Bluetooth speakers to a Sendspin server. It is 
 
 ## Install in Home Assistant OS
 
-Add `https://github.com/wardmatter/sendspin-speaker-bridge` as an app repository in Home Assistant, install **Sendspin Bridge**, and start it. Home Assistant builds the app from the corresponding source tag on first install. AMD64 and ARM64 are supported. The app has its own data directory and uses Home Assistant Ingress authentication. Its first speaker port defaults to 9328.
+Add `https://github.com/wardmatter/sendspin-speaker-bridge` as an app repository in Home Assistant, install **Sendspin Bridge**, and start it. Home Assistant builds the app from the runtime included in the repository. The bundle contains the compiled UI and Python code. The build pulls the base image from GHCR if it is missing locally. AMD64 and ARM64 are supported. The app has its own data directory and uses Home Assistant Ingress authentication. Its first speaker port defaults to 9328.
 
 Open the app, choose **Add a speaker**, put the speaker in pairing mode, and select the discovered speaker. After it pairs, save its name. The speaker card reports when the Bluetooth audio output is ready. The Sendspin server is discovered automatically by default and can be set in **Bridge settings**.
 
@@ -29,6 +29,7 @@ The artwork for KULGLASS, VAPPEBY and KALLSUP is generated on a transparent back
 
 - Run `npm ci` and `npm run build` in `ui`.
 - Build the app image from the repository root with `docker build -f Dockerfile.speaker -t speaker-bridge .`.
-- The image publishing workflow builds AMD64 and ARM64 from the same source.
+- Refresh the Home Assistant runtime bundle after changing Python, the UI, or the startup scripts. Stage any new Python files, then run `python3 scripts/build_speaker_addon_bundle.py`. The script builds the web UI in Docker.
+- Build the Home Assistant package with `docker build --network=none -t speaker-bridge ./speaker-bridge`. The image publishing workflow checks the bundle against source and builds AMD64 and ARM64 from the same app directory.
 
 Licensed under the MIT License. See [LICENSE](LICENSE).
