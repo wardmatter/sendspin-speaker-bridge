@@ -17,11 +17,11 @@ describe('basePathFor', () => {
 })
 
 describe('APP_SEGMENTS', () => {
-  it('lists the first segment of every route', () => {
+  it('lists every fixed first segment used by app routes', () => {
     const segments = router
       .getRoutes()
       .map((r) => r.path.split('/')[1])
-      .filter((s): s is string => !!s)
+      .filter((s): s is string => Boolean(s && !s.startsWith(':')))
     expect(segments.filter((s) => !(APP_SEGMENTS as readonly string[]).includes(s))).toEqual([])
   })
 })

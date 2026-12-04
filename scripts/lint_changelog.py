@@ -83,7 +83,6 @@ _FILE_PATH_RE = re.compile(r"\b[\w/]+\.(?:py|yml|yaml|toml|sh)\b")
 # Common English abbreviations the dotted-symbol regex would otherwise flag.
 _R7_ABBREVIATIONS = frozenset({"e.g", "i.e", "etc", "vs"})
 
-# Heading regex compatible with scripts/generate_ha_addon_variants.py:264.
 # Trailing free-form text after the date is tolerated for legacy entries
 # (e.g. "## [1.0.0] - 2026-01-01 (origin: loryanstrant/Sendspin-client)").
 # New entries should not include trailing prose; that's enforced via R2's

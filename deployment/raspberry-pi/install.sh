@@ -655,7 +655,7 @@ print(
 
   # Surface targeted remediation for the harryfine-pattern: BT controller and
   # audio socket both fail together → almost always a UID / session-owner
-  # mismatch. See docs-site/src/content/docs/installation/raspberry-pi.mdx.
+  # mismatch. See the upstream Raspberry Pi installation guide.
   if [ "$PROBE_BT_CONTROLLER" = "False" ] && [ "$PROBE_AUDIO_REACHABLE" = "False" ]; then
     echo ""
     echo -e "  ${YELLOW}${BOLD}Both the Bluetooth and audio checks are failing.${NC}"

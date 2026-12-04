@@ -125,7 +125,6 @@ known-first-party = ["sendspin_bridge", "sendspin_sync"]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Body", "fastapi.File", "fastapi.Form", "fastapi.Header"]
 
 [tool.ruff.lint.per-file-ignores]
-"scripts/translate_landing.py" = ["RUF001"]  # Cyrillic strings are intentional
 "src/sendspin_bridge/sync_tuning/capture_page.py" = ["RUF001"]  # the phone page's Russian texts
 # FastAPI resolves annotations at runtime (dependencies, bodies, responses),
 # so type-only imports would break the routers.

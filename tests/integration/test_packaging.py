@@ -102,15 +102,6 @@ def test_rpi_check_mentions_container_uid_audio_troubleshooting():
     assert "docker logs --tail 80 sendspin-client" in script
 
 
-def test_armv7_publish_workflow_builds_pinned_aiosendspin_and_smoke_tests_import():
-    workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "release.yml").read_text()
-
-    assert "scripts/check_sendspin_compat.py" in workflow
-    assert "aiosendspin_version" in workflow
-    assert workflow.count('--expect-aiosendspin "${{ needs.prepare.outputs.aiosendspin_version }}"') == 2
-    assert "linux/arm/v7" in workflow
-
-
 def test_requirements_pin_aiosendspin_for_all_architectures():
     requirements = (Path(__file__).resolve().parents[2] / "requirements.txt").read_text()
 
@@ -158,15 +149,6 @@ def test_lint_ci_installs_native_pygobject_build_dependencies():
     assert lint.index("Install system dependencies") < lint.index("uv sync --locked --extra dev")
     for package in ("libcairo2-dev", "libgirepository-2.0-dev", "pkg-config"):
         assert package in lint
-
-
-def test_dependency_prs_build_and_smoke_test_the_docker_image():
-    workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "docker-smoke.yml").read_text()
-
-    assert "docker build" in workflow
-    assert "scripts/check_sendspin_compat.py" in workflow
-    assert '--expect-aiosendspin "${{ steps.versions.outputs.aiosendspin }}"' in workflow
-    assert "scripts/check_container_runtime.py" in workflow
 
 
 def test_wheel_ships_the_sync_core():

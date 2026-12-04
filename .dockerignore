@@ -1,12 +1,8 @@
 # Large dirs not needed in Docker build context
-docs-site/
 docs/
 .git/
 deployment/
-ha-addon/
-ha-addon-beta/
-ha-addon-rc/
-ha-addon-assets/
+speaker-bridge/
 .github/
 .scratch/
 patches/
@@ -42,7 +38,6 @@ LICENSE
 
 # Marketing / screenshots
 img/
-landing/
 ui-redesign-mockup.html
 mobile-375-*
 tablet-*

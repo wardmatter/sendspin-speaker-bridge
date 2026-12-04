@@ -1,48 +1,30 @@
-# Contributing to Sendspin Bluetooth Bridge
+# Contributing to IKEA Speaker Sendspin Bridge
 
-## Vision
+The fork focuses on pairing IKEA Bluetooth speakers and keeping them available to a Sendspin server. See the [README](README.md) for installation and the [shared presets](src/sendspin_bridge/config/speaker-delay-presets.json) for model-specific delay measurements.
 
-Bring Bluetooth speakers into Music Assistant as first-class players — no extra hardware, no cloud dependency, works headless on Raspberry Pi, Home Assistant, Proxmox LXC, and OpenWrt LXC.
+## Running locally
 
----
-
-## Running Locally
-
-Requires Docker and Docker Compose. Bluetooth speakers must be **paired with the host** before starting.
+Use Python 3.13, Node.js 22, and the uv version pinned in [pyproject.toml](pyproject.toml). A physical playback test needs a Linux host with BlueZ, audio services, and a Bluetooth adapter. Demo mode runs without a speaker.
 
 ```bash
-git clone https://github.com/trudenboy/sendspin-bt-bridge.git
-cd sendspin-bt-bridge
-
-# Build and start
-docker compose up --build
-
-# View logs
-docker logs -f sendspin-client
-
-# Web UI
-open http://localhost:8080
+uv sync --locked --extra dev
+npm --prefix ui ci
 ```
 
-To run without Docker (requires system Bluetooth and audio packages):
+The development UI proxies API calls to the local demo process. Run these commands in separate terminals.
 
 ```bash
-# Recommended: uv-managed venv frozen to uv.lock. One-time install: https://docs.astral.sh/uv/
-uv venv
-uv sync --frozen --extra dev
-uv run python -m sendspin_bridge
-
-# Fallback: pip + venv. uv.lock is canonical, requirements.txt is regenerated from it.
-python -m venv .venv && source .venv/bin/activate
-pip install -e .[dev]
-python -m sendspin_bridge
+DEMO_MODE=true uv run python -m sendspin_bridge
+npm --prefix ui run dev
 ```
 
----
+## Tests
 
-## Manual Test Checklist
-
-Run `uv run python -m pytest -q` for the automated runtime suite and use `cd docs-site && npm run build` when changing the Starlight docs. The test suite and docs should be treated as separate validation surfaces: Python catches runtime regressions, while the docs build catches broken Starlight routes, content, screenshot references, and frontmatter/schema issues.
+```bash
+uv run python -m pytest -q
+npm --prefix ui test
+npm --prefix ui run build
+```
 
 ### Test-Driven Development (TDD)
 
@@ -73,67 +55,18 @@ uv tool install pre-commit
 pre-commit install
 ```
 
-Additionally, use this manual checklist when testing changes:
+For a hardware smoke test, open the add-on through Home Assistant Ingress, scan and pair a speaker, play a Sendspin stream, and check volume, saved settings and idle connection behavior.
 
-- [ ] Container starts without errors (`docker logs -f sendspin-client`)
-- [ ] Web UI loads at `http://localhost:8080`
-- [ ] Bluetooth device connects and appears in the web UI
-- [ ] Music Assistant detects the player
-- [ ] Audio plays through the Bluetooth speaker
-- [ ] Volume slider in web UI changes speaker volume
-- [ ] Auto-reconnect triggers after disconnecting the speaker (wait ~10 s)
-- [ ] Config changes via the web UI persist after container restart
-- [ ] `/api/status` returns valid JSON
-- [ ] `/api/config` GET returns current config; POST with valid payload saves it
-- [ ] Onboarding guidance points to the next unmet setup step in a fresh or demo environment
-- [ ] Recovery guidance and release/reclaim actions appear for disconnected or released speakers
-- [ ] The bug-report flow downloads diagnostics and opens a prefilled GitHub issue description
+## Add-on packaging
 
-For HA addon changes, additionally test via the HA Addon Store dev workflow (local repository). For documentation changes that include screenshots, prefer the built-in demo stack (`DEMO_MODE=true python -m sendspin_bridge`) as the repeatable local capture environment and stable screenshot/test stand for onboarding, recovery, diagnostics, and bug-report UX before resorting to live HA-only screenshots.
+[The add-on directory](speaker-bridge/) contains the Supervisor manifest, Dockerfile and self-contained runtime archive. The image uses the pinned upstream audio runtime and overlays the fork's Python application, startup script and built UI. Supervisor builds from this directory.
 
-## Demo mode for docs, screenshots, and UX review
-
-The built-in demo mode is the canonical no-hardware environment for documentation work and most UI validation:
+When packaged inputs change, use Docker with Buildx and run the following from the repository root.
 
 ```bash
-DEMO_MODE=true python -m sendspin_bridge
+python3 scripts/build_speaker_addon_bundle.py
+python3 scripts/build_speaker_addon_bundle.py --check
 ```
-
-Open `http://127.0.0.1:8080/` after startup. Demo mode ships a stable nine-player stand with:
-
-- mixed playing / idle / disconnected states
-- MA-connected metadata and album art
-- realistic diagnostics and logs
-- deterministic onboarding/recovery surfaces for repeatable captures
-
-Use it for:
-
-- dashboard and configuration screenshots
-- onboarding / recovery / bug-report UI review
-- docs-site screenshot refreshes tracked in `docs-site/src/assets/SCREENSHOTS_TO_RETAKE.md`
-
-Still use a non-demo environment for:
-
-- auth/login screenshots
-- HA-only addon configuration captures
-- anything that depends on real Ingress or Supervisor behavior
-
----
-
-## Docker & HA Addon Architecture
-
-The single `Dockerfile` builds published multi-arch images for `linux/amd64` and `linux/arm64` on every release channel, while `linux/arm/v7` is published only for stable releases.
-
-**S6 overlay** (v3.2.0.2) provides PID 1 process supervision:
-- `/init` → S6 boot → `rootfs/etc/s6-overlay/s6-rc.d/sendspin/run` → `/app/entrypoint.sh` → `python -m sendspin_bridge`
-- Handles zombie reaping, signal forwarding (SIGTERM → graceful shutdown), and automatic restarts on crash
-
-**HA addon** (`ha-addon/Dockerfile`) is a thin `FROM` wrapper — no additional layers. HA Supervisor pulls the pre-built image via the `image:` field in `config.yaml`.
-
-**AppArmor** is enabled in enforce mode (`ha-addon/apparmor.txt`). The profile covers S6, Python, bluetoothctl, pactl, D-Bus, and all runtime paths.
-
----
-
 
 ## Runtime Architecture Touchpoints
 
@@ -151,27 +84,9 @@ Keep the current runtime layering in mind when making code or docs changes:
 
 ---
 
-## Release Workflow & Generated Add-on Variants
-
-- `VERSION` file in the repo root is the **single source of truth** for the project version.
-- `CHANGELOG.md` is the release notes source of truth. Put user-facing release notes there first.
-- **To release:** edit `VERSION` (e.g. `2.49.0-rc.9`), update `CHANGELOG.md`, commit and push to `main`. The `release.yml` workflow handles everything else automatically:
-  1. Validates version format, runs lint + pytest
-  2. Updates `config.py` VERSION/BUILD_DATE, commits, creates `v{version}` tag
-  3. Builds Docker images (amd64 + arm64), pushes to ghcr.io
-  4. Syncs `ha-addon*/` directories via `generate_ha_addon_variants.py`
-  5. Creates GitHub Release (stable only), builds armv7 (stable only)
-- `ha-addon/` is the hand-maintained stable source surface. RC/Beta directories are generated/published variants; prefer regenerating them via the script/workflow instead of hand-editing multiple channel copies.
-- `update_channel` in config only controls release lookup/warning surfaces. It does **not** switch the installed Home Assistant add-on variant by itself.
-
----
-
 ## Changelog Discipline
 
-`CHANGELOG.md` is parsed by automated tooling (`scripts/release_notes.py`
-composes GitHub Release bodies from it; `scripts/generate_ha_addon_variants.py`
-filters it into per-channel `ha-addon*/CHANGELOG.md` artifacts) and read by
-end users. The format is [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
+`CHANGELOG.md` is read by users and parsed by `scripts/release_notes.py`. The format is [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 with a small set of project-specific guardrails enforced by
 `scripts/lint_changelog.py` (rules **R1–R10** below). The linter runs as
 a pre-commit hook and as a CI step in `_lint.yml`.
@@ -215,9 +130,8 @@ block. Historical entries are grandfathered.
    uv run python scripts/lint_changelog.py CHANGELOG.md
    ```
 
-4. On release, the new `## [X.Y.Z] - YYYY-MM-DD` section replaces the
-   `[Unreleased]` heading. CI's `release.yml` regenerates the
-   compare-links footer (R10) automatically.
+4. On release, move the entries into a dated `## [X.Y.Z] - YYYY-MM-DD`
+   section and update the compare-links footer (R10).
 
 ### Rules (R1 – R10)
 
@@ -232,8 +146,7 @@ falsifiable invariants and self-correct before committing.
 **Rule.** The file header must link to
 `https://keepachangelog.com/en/1.1.0/`.
 
-**Why.** The project's tooling (release notes, addon variant
-generation, this linter) is aligned with KaC 1.1.0 vocabulary
+**Why.** The release-notes tool and linter are aligned with KaC 1.1.0 vocabulary
 (Added / Changed / Deprecated / Removed / Fixed / Security). An
 older link signals an older format and confuses downstream readers.
 
@@ -255,10 +168,8 @@ older link signals an older format and confuses downstream readers.
 
 The bracket token is exactly `Unreleased` or `X.Y.Z[-(rc|beta).N]`.
 
-**Why.** `scripts/release_notes.py:_iter_changelog_sections` and
-`scripts/generate_ha_addon_variants.py:render_changelog_md` both rely
-on this shape. Free-form bracket content (`## [hotfix-2026-04]`)
-breaks both tools.
+**Why.** The release-notes parser relies on this shape. Free-form bracket
+content such as `## [hotfix-2026-04]` is not recognized.
 
 **Counterexample.** `## [v2.66] - 2026-04-29` (leading `v`,
 non-semver).
@@ -458,8 +369,7 @@ to a GitHub compare URL.
 **Why.** Without compare-links, `## [X.Y.Z]` headings are not
 clickable on GitHub; readers cannot jump from "what changed" to "the
 diff". Run `scripts/lint_changelog.py CHANGELOG.md --fix-footer` to
-regenerate the footer from `git tag`. The `release.yml` workflow
-calls `--fix-footer` automatically on every release cut.
+regenerate the footer from `git tag`.
 
 **Counterexample.** Empty file end.
 
@@ -543,9 +453,7 @@ When contributing:
 
 ## Release workflow
 
-- Edit `VERSION` file with the new version (e.g. `2.49.0`, `2.49.0-rc.9`, `2.50.0-beta.1`).
-- Move entries from `[Unreleased]` to the new version section in `CHANGELOG.md`.
-- Validate locally with `python3 -m pytest -q && node --check static/app.js && git --no-pager diff --check`.
-- Validate docs changes with `cd docs-site && npm run build`.
-- Commit `VERSION` + `CHANGELOG.md` and push to `main`. CI handles: config.py update, tagging, Docker build, addon sync, GitHub Release (stable), armv7 (stable).
-- GitHub Release notes are composed from the matching `CHANGELOG.md` section; GitHub-generated notes are supplemental only.
+- Update `VERSION` and the version in `speaker-bridge/config.yaml` together.
+- Move release entries from `[Unreleased]` to the new version in `CHANGELOG.md`.
+- Rebuild and verify the runtime archive. Commit it with the release inputs.
+- The [image workflow](.github/workflows/speaker-image.yml) validates the archive and publishes the matching image for AMD64 and ARM64.
