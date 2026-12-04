@@ -1,6 +1,8 @@
 import type { Device } from '@/api/types'
 import { artworkColors } from './artwork-colors'
 import original from '@/assets/ikea-speakers.webp'
+import kulglassGreen from '@/assets/ikea-kulglass-green.webp'
+import kulglassPink from '@/assets/ikea-kulglass-pink.webp'
 import home from '@/assets/ikea-home-speakers.webp'
 import round from '@/assets/ikea-solskydd.webp'
 import homeVariants from '@/assets/ikea-home-variants.webp'
@@ -9,6 +11,8 @@ import roundVariants from '@/assets/ikea-solskydd-variants.webp'
 import portableVariants from '@/assets/ikea-vappeby-variants.webp'
 
 const sheets = {
+  kulglassGreen: { url: kulglassGreen, columns: 1, rows: 1 },
+  kulglassPink: { url: kulglassPink, columns: 1, rows: 1 },
   original: { url: original, columns: 3, rows: 1 },
   home: { url: home, columns: 2, rows: 2 },
   round: { url: round, columns: 3, rows: 1 },
@@ -24,8 +28,8 @@ function variant(id: string, label: string, sheet: keyof typeof sheets, cell: nu
 
 export const artworkCatalog = {
   kulglass: [
-    variant('kulglass-green', 'Dark green', 'original', 0, /\bgreen\b/i),
-    variant('kulglass-pink', 'Red-brown / pink', 'originalVariants', 0, /\b(pink|red|brown)\b/i),
+    variant('kulglass-green', 'Dark green', 'kulglassGreen', 0, /\bgreen\b/i),
+    variant('kulglass-pink', 'Red-brown / pink', 'kulglassPink', 0, /\b(pink|red|brown)\b/i),
   ],
   kallsup: [
     variant('kallsup-green', 'Yellow-green', 'original', 2, /\b(yellow|green)\b/i),
