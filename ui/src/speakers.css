@@ -43,15 +43,28 @@
 .speaker-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit,minmax(min(100%, 260px),1fr)); }
 .speaker-card, .speaker-empty { background: var(--speaker-card); border: 1px solid var(--speaker-border); border-radius: 24px; }
 .speaker-card { padding: 14px; display: grid; grid-template-rows: auto auto 1fr auto; gap: 14px; min-width: 0; }
-.card-stage { position: relative; display: grid; place-items: center; height: 146px; border-radius: 17px; background: var(--speaker-tint); }
-.card-art { display: grid; place-items: center; width: 132px; height: 132px; color: var(--speaker-accent); }
-.card-art:is(.kulglass, .vappeby, .kallsup) {
-  background: url('./assets/ikea-speakers.webp') no-repeat;
-  background-size: 300% 100%;
+.speaker-card.has-artwork {
+  --speaker-card: var(--artwork-light);
+  --speaker-ink: var(--artwork-light-text);
+  --speaker-muted: color-mix(in srgb, var(--speaker-ink) 75%, var(--speaker-card));
+  --speaker-border: color-mix(in srgb, var(--speaker-ink) 22%, var(--speaker-card));
+  --speaker-tint: color-mix(in srgb, var(--speaker-ink) 9%, var(--speaker-card));
+  --speaker-accent: var(--speaker-ink);
+  --speaker-accent-text: var(--speaker-card);
 }
-.card-art.kulglass { background-position: 0 50%; }
-.card-art.vappeby { background-position: 50% 50%; }
-.card-art.kallsup { background-position: 100% 50%; }
+:root:is(.dark, [data-theme='dark']) .speaker-card.has-artwork {
+  --speaker-card: var(--artwork-dark);
+  --speaker-ink: var(--artwork-light);
+}
+.card-stage { position: relative; display: grid; place-items: center; height: 146px; border-radius: 17px; background: var(--speaker-tint); }
+.speaker-card.has-artwork .card-stage { background: transparent; }
+.card-art { display: grid; place-items: center; width: 132px; height: 132px; color: var(--speaker-accent); background-repeat: no-repeat; }
+.speaker-artwork-picker { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: center; }
+.speaker-artwork-picker .card-art { width: 56px; height: 56px; border-radius: 10px; background-color: var(--artwork-light, var(--speaker-tint)); }
+:root:is(.dark, [data-theme='dark']) .speaker-artwork-picker .card-art { background-color: var(--artwork-dark, var(--speaker-tint)); }
+.delay-measurement { display: grid; gap: 12px; border-top: 1px solid var(--speaker-border); padding-block: 12px 4px; }
+.delay-measurement > .speaker-action { justify-self: start; }
+.measurement-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .card-stage .speaker-status { position: absolute; top: 9px; right: 9px; }
 .card-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-inline: 7px 0; }
 .card-heading p { margin-top: 4px; }
@@ -59,6 +72,7 @@
 .speaker-card p { font-size: .93rem; }
 .speaker-status { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; padding: 5px 9px; border-radius: 999px; background: var(--speaker-surface); color: var(--speaker-muted); }
 .speaker-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.speaker-card.has-artwork .speaker-status:not(.is-ready) { background: var(--speaker-tint); }
 .speaker-status.is-ready { background: var(--speaker-accent); color: var(--speaker-accent-text); }
 .speaker-volume, .speaker-card-actions, .setup-progress { display: flex; align-items: center; gap: 10px; }
 .speaker-volume { grid-row: 3; }

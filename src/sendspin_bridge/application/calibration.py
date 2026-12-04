@@ -14,12 +14,15 @@ from sendspin_bridge.application.errors import UseCaseError
 from sendspin_bridge.application.runtime import run_on_loop
 from sendspin_bridge.application.status import find_client
 from sendspin_bridge.services.audio.latency_calibration import build_calibration_pcm
+from sendspin_bridge.services.audio.microphone_delay import MeasurementError, measure_delay
+from sendspin_bridge.services.audio.sink_inventory import SinkInventoryUnavailable, list_local_sources
 
 logger = logging.getLogger(__name__)
 
 _SESSION_TTL_S = 600
 _sessions: dict[str, dict] = {}
 _lock = threading.Lock()
+_measurement_lock = threading.Lock()
 _ERROR_MESSAGES = {
     "silence": "No calibration sound was detected; check microphone permission and move closer",
     "weak_correlation": "The recordings did not match reliably; keep the phone still, move closer, and reduce noise",
@@ -64,6 +67,58 @@ def set_metronome(device_id: str, action: Literal["start", "stop"]) -> bool:
         return True
     run_on_loop(client.stop_calibration_metronome(), timeout=5.0, description="Metronome stop")
     return False
+
+
+def _local_sources():
+    try:
+        return run_on_loop(list_local_sources(strict=True), timeout=5, description="Microphone inventory")
+    except SinkInventoryUnavailable as exc:
+        raise UseCaseError(503, "audio_unavailable", "The bridge host's audio inputs are unavailable.") from exc
+
+
+def _is_host_microphone(source) -> bool:
+    return not source.monitor_of and source.name.startswith("alsa_input") and not source.muted
+
+
+def list_microphones() -> list[dict[str, str]]:
+    """List unmuted hardware capture inputs without opening a microphone."""
+    return [
+        {"id": source.name, "label": source.description or source.name}
+        for source in _local_sources()
+        if _is_host_microphone(source)
+    ]
+
+
+def measure_speaker_delay(device_id: str, microphone_id: str) -> dict[str, float]:
+    """Run one acoustic measurement without modifying the speaker's settings."""
+    client = find_client(device_id)
+    sink = client.bluetooth_sink_name
+    status = client.status
+    if not sink or not status.get("bluetooth_connected"):
+        raise UseCaseError(409, "no_sink", "Connect the speaker before measuring its delay.")
+    if any(status.get(key) for key in ("playing", "audio_streaming", "calibration_metronome_active")):
+        raise UseCaseError(409, "speaker_playing", "Pause audio on this speaker before measuring.")
+    if status.get("muted") or status.get("volume") == 0:
+        raise UseCaseError(409, "speaker_muted", "Set the speaker to an audible volume before measuring.")
+    if not _measurement_lock.acquire(blocking=False):
+        raise UseCaseError(409, "measurement_active", "Another speaker measurement is in progress.")
+    try:
+        sources = _local_sources()
+        monitor = next(
+            (source.name for source in sources if source.monitor_of == sink or source.name == f"{sink}.monitor"), None
+        )
+        if monitor is None:
+            raise UseCaseError(409, "no_monitor", "The audio server does not expose this speaker's monitor.")
+        if not any(source.name == microphone_id and _is_host_microphone(source) for source in sources):
+            raise UseCaseError(409, "no_microphone", "Select an available microphone on the bridge host.")
+        estimate = measure_delay(sink, monitor, microphone_id)
+        if estimate.delay_ms is None:
+            raise MeasurementError("No reliable acoustic delay could be measured.")
+        return {"delay_ms": estimate.delay_ms, "confidence": estimate.confidence}
+    except MeasurementError as exc:
+        raise UseCaseError(422, "measurement_failed", str(exc)) from exc
+    finally:
+        _measurement_lock.release()
 
 
 def create_session() -> dict[str, Any]:

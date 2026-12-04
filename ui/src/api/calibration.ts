@@ -18,3 +18,13 @@ export interface TimingSample {
   clock_uncertainty_ms?: number | null
   reanchor_count?: number | null
 }
+
+export function getHostMicrophones() {
+  return unwrap(api().GET('/api/v1/calibration/microphones'))
+}
+
+export function measureSpeakerDelay(deviceId: string, microphoneId: string) {
+  return unwrap(api().POST('/api/v1/calibration/speaker-delay', {
+    body: { device_id: deviceId, microphone_id: microphoneId },
+  }))
+}

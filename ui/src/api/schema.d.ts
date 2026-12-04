@@ -806,6 +806,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calibration/microphones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List host microphone inputs */
+        get: operations["microphones_api_v1_calibration_microphones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/calibration/play": {
         parameters: {
             query?: never;
@@ -877,6 +894,23 @@ export interface paths {
          * @description Deprecated for the web UI: the per-speaker click track and microphone compare were removed in favour of group sync tuning (`/sync`). Kept for other clients such as the Home Assistant component.
          */
         post: operations["upload_api_v1_calibration_sessions__session_id__audio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calibration/speaker-delay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measure a speaker's acoustic delay */
+        post: operations["speaker_delay_api_v1_calibration_speaker_delay_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4775,6 +4809,13 @@ export interface components {
              * @description Speaker name from Bluetooth discovery.
              */
             advertised_name: string | null;
+            /** Artwork Series */
+            artwork_series: string | null;
+            /**
+             * Artwork Variant
+             * @description Selected artwork within the speaker's model series.
+             */
+            artwork_variant: string | null;
             /**
              * Available
              * @default false
@@ -5590,6 +5631,13 @@ export interface components {
             timeout_sec?: number;
             /** Url */
             url: string;
+        };
+        /** HostMicrophoneOut */
+        HostMicrophoneOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** ImportResult */
         ImportResult: {
@@ -7301,6 +7349,20 @@ export interface components {
         SourceVolumeIn: {
             /** Volume */
             volume: number;
+        };
+        /** SpeakerDelayIn */
+        SpeakerDelayIn: {
+            /** Device Id */
+            device_id: string;
+            /** Microphone Id */
+            microphone_id: string;
+        };
+        /** SpeakerDelayOut */
+        SpeakerDelayOut: {
+            /** Confidence */
+            confidence: number;
+            /** Delay Ms */
+            delay_ms: number;
         };
         /** StartupProgress */
         StartupProgress: {
@@ -9892,6 +9954,46 @@ export interface operations {
             };
         };
     };
+    microphones_api_v1_calibration_microphones_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostMicrophoneOut"][];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     play_api_v1_calibration_play_post: {
         parameters: {
             query?: never;
@@ -10038,6 +10140,50 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    speaker_delay_api_v1_calibration_speaker_delay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeakerDelayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerDelayOut"];
                 };
             };
             /** @description Client error */

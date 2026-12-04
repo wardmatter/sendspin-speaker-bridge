@@ -211,6 +211,30 @@ def play(body: DeviceRef) -> Response:
     return Response(status_code=204)
 
 
+class HostMicrophoneOut(BaseModel):
+    id: str
+    label: str
+
+
+class SpeakerDelayIn(DeviceRef):
+    microphone_id: str = Field(min_length=1, max_length=255)
+
+
+class SpeakerDelayOut(BaseModel):
+    delay_ms: float
+    confidence: float
+
+
+@router.get("/calibration/microphones", tags=["calibration"], summary="List host microphone inputs")
+def microphones() -> list[HostMicrophoneOut]:
+    return [HostMicrophoneOut(**source) for source in cal.list_microphones()]
+
+
+@router.post("/calibration/speaker-delay", tags=["calibration"], summary="Measure a speaker's acoustic delay")
+def speaker_delay(body: SpeakerDelayIn) -> SpeakerDelayOut:
+    return SpeakerDelayOut(**cal.measure_speaker_delay(body.device_id, body.microphone_id))
+
+
 @router.post(
     "/calibration/metronome",
     response_model=MetronomeOut,

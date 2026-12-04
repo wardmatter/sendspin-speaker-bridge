@@ -1,10 +1,10 @@
-# Sendspin Bridge
+# IKEA Speaker Sendspin Bridge
 
-Sendspin Bridge connects classic Bluetooth speakers to a Sendspin server. It is a focused Home Assistant app forked from [Sendspin Bluetooth Bridge v3.2.0-beta.27](https://github.com/trudenboy/sendspin-bt-bridge/tree/v3.2.0-beta.27).
+IKEA Speaker Sendspin Bridge connects classic Bluetooth speakers to a Sendspin server. It is a focused Home Assistant app forked from [Sendspin Bluetooth Bridge v3.2.0-beta.27](https://github.com/trudenboy/sendspin-bt-bridge/tree/v3.2.0-beta.27).
 
 ## Install in Home Assistant OS
 
-Add `https://github.com/wardmatter/sendspin-speaker-bridge` as an app repository in Home Assistant, install **Sendspin Bridge**, and start it. Home Assistant builds the app from the runtime included in the repository. The bundle contains the compiled UI and Python code. The build pulls the base image from GHCR if it is missing locally. AMD64 and ARM64 are supported. The app has its own data directory and uses Home Assistant Ingress authentication. Its first speaker port defaults to 9328.
+Add `https://github.com/wardmatter/sendspin-speaker-bridge` as an app repository in Home Assistant, install **IKEA Speaker Sendspin Bridge**, and start it. Home Assistant builds the app from the runtime included in the repository. The bundle contains the compiled UI and Python code. The build pulls the base image from GHCR if it is missing locally. AMD64 and ARM64 are supported. The app has its own data directory and uses Home Assistant Ingress authentication. Its first speaker port defaults to 9328.
 
 Open the app, choose **Add a speaker**, put the speaker in pairing mode, and select the discovered speaker. After it pairs, save its name. The speaker card reports when the Bluetooth audio output is ready. The Sendspin server is discovered automatically by default and can be set in **Bridge settings**.
 
@@ -23,7 +23,9 @@ For Home Assistant installations whose Core password login uses a custom address
 
 Open a speaker card's settings to change the speaker name or enter a delay offset in milliseconds. A KULGLASS detected by name starts at 403 ms. An explicit delay remains editable, including 0 ms. On first connect the bridge uses the Bluetooth transport's reported volume, or 10% if the speaker supplies no value. Later connections use the saved volume. Adapter names in Bridge settings apply inside the app.
 
-The artwork for KULGLASS, VAPPEBY and KALLSUP is generated on a transparent background from IKEA's [KULGLASS](https://www.ikea.com/us/en/p/kulglass-bluetooth-speaker-lamp-dark-green-40605267/), [VAPPEBY](https://www.ikea.com/gb/en/p/vappeby-bluetooth-speaker-black-gen-3-90517367/) and [KALLSUP](https://www.ikea.com/us/en/p/kallsup-portable-bluetooth-speaker-yellow-green-50605120/) product references.
+Artwork is matched for KULGLASS, VAPPEBY, KALLSUP, NATTBAD, BLOMPRAKT, GREJSIMOJS, BADKRUKA and SOLSKYDD. Choose a different color or size from the same series in the speaker's settings. The transparent artwork was generated from IKEA product references. Each variant uses Material Design 3 tonal colors extracted from its image for the card's background and text. See the [IKEA US Bluetooth speaker catalog](https://www.ikea.com/us/en/cat/bluetooth-speakers-46193/) and [VAPPEBY buying guide](https://www.ikea.com/us/en/files/pdf/1b/5c/1b5cedbf/vappeby_oct_2025.pdf).
+
+To measure an offset, open **Speaker settings → Measure with microphone**. Connect a USB or other ALSA microphone to the bridge host and place it near the Bluetooth speaker. Play the test clicks while music is paused. The bridge compares the audio output monitor and the microphone on a common clock. The result estimates the delay from the host audio output to sound in the room, including the connected Bluetooth path. Select **Use as offset** and save to apply the result. The audio samples stay in memory for the duration of the test.
 
 ## Development
 

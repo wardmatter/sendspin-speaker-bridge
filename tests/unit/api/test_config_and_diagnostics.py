@@ -2437,3 +2437,41 @@ def test_latency_endpoint_rejects_stale_recommendation(client, monkeypatch):
     )
 
     assert response.status_code == 409
+
+
+def test_speaker_microphone_measurement_uses_only_available_host_inputs(client, monkeypatch):
+    from sendspin_bridge.application import calibration
+    from sendspin_bridge.services.audio.latency_calibration import RelativeDelayEstimate
+
+    sources = [
+        SimpleNamespace(name="probe.monitor", description="Playback monitor", monitor_of="probe", muted=False),
+        SimpleNamespace(name="alsa_input.usb_mic", description="USB microphone", monitor_of=None, muted=False),
+        SimpleNamespace(name="alsa_input.muted", description="Muted microphone", monitor_of=None, muted=True),
+        SimpleNamespace(name="bluez_input.headset", description="Bluetooth", monitor_of=None, muted=False),
+    ]
+    monkeypatch.setattr(calibration, "_local_sources", lambda: sources)
+    speaker = SimpleNamespace(bluetooth_sink_name="probe", status={"bluetooth_connected": True, "volume": 30})
+    monkeypatch.setattr(calibration, "find_client", lambda _: speaker)
+    seen = []
+
+    def measure(sink, monitor, microphone):
+        seen.append((sink, monitor, microphone))
+        return RelativeDelayEstimate(403, 0.95, True)
+
+    monkeypatch.setattr(calibration, "measure_delay", measure)
+    assert client.get("/api/v1/calibration/microphones").json() == [
+        {"id": "alsa_input.usb_mic", "label": "USB microphone"}
+    ]
+    invalid = client.post(
+        "/api/v1/calibration/speaker-delay", json={"device_id": "unit", "microphone_id": "probe.monitor"}
+    )
+    assert invalid.status_code == 409
+    assert not seen
+
+    response = client.post(
+        "/api/v1/calibration/speaker-delay", json={"device_id": "unit", "microphone_id": "alsa_input.usb_mic"}
+    )
+    assert response.status_code == 200
+    assert response.json() == {"delay_ms": 403, "confidence": 0.95}
+    assert seen == [("probe", "probe.monitor", "alsa_input.usb_mic")]
+    assert "static_delay_ms" not in speaker.status

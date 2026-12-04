@@ -13,7 +13,7 @@ COPY --from=web /ui/dist/ /
 # service entry point. The fork's Python package and web build replace the app.
 FROM ghcr.io/trudenboy/sendspin-bt-bridge:3.2.0-beta.27
 LABEL org.opencontainers.image.source="https://github.com/wardmatter/sendspin-speaker-bridge"
-LABEL org.opencontainers.image.title="Sendspin Bridge"
+LABEL org.opencontainers.image.title="IKEA Speaker Sendspin Bridge"
 RUN rm -rf /usr/local/lib/python3.13/site-packages/sendspin_bridge/spa
 COPY src/sendspin_bridge/ /usr/local/lib/python3.13/site-packages/sendspin_bridge/
 COPY --from=web /ui/dist/ /usr/local/lib/python3.13/site-packages/sendspin_bridge/spa/

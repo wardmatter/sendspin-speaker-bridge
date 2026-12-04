@@ -564,3 +564,18 @@ def test_import_never_takes_source_input_gain_from_the_file(client, tmp_path):
     assert _import(client, exported).status_code == 200
 
     assert _disk(tmp_path)["SENDSPIN_SOURCE_INPUT_STATE"]["local:alsa_input.line"] == {"volume": 35, "muted": True}
+
+
+def test_ikea_artwork_round_trips_without_reconfiguring_the_speaker(client, tmp_path, monkeypatch):
+    from sendspin_bridge.application import config as config_uc
+
+    seen = []
+    real_diff = config_uc.diff_configs
+    monkeypatch.setattr(config_uc, "diff_configs", lambda old, new: seen.append(real_diff(old, new)) or seen[-1])
+    config = client.get("/api/v1/config").json()
+    config["players"][0].update(artwork_series="solskydd", artwork_variant="solskydd-18-white")
+    assert client.put("/api/v1/config", json=config).status_code == 200
+    assert seen == [[]]
+    player = _disk(tmp_path)["players"][0]
+    assert player["artwork_series"] == "solskydd"
+    assert player["artwork_variant"] == "solskydd-18-white"

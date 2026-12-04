@@ -4180,6 +4180,29 @@
             "description": "Speaker name from Bluetooth discovery.",
             "title": "Advertised Name"
           },
+          "artwork_series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artwork Series"
+          },
+          "artwork_variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Selected artwork within the speaker's model series.",
+            "title": "Artwork Variant"
+          },
           "available": {
             "default": false,
             "title": "Available",
@@ -4437,6 +4460,8 @@
         },
         "required": [
           "advertised_name",
+          "artwork_series",
+          "artwork_variant",
           "mac",
           "adapter",
           "available",
@@ -6296,6 +6321,24 @@
           "url"
         ],
         "title": "HookIn",
+        "type": "object"
+      },
+      "HostMicrophoneOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "HostMicrophoneOut",
         "type": "object"
       },
       "ImportResult": {
@@ -10257,6 +10300,44 @@
         "title": "SourceVolumeIn",
         "type": "object"
       },
+      "SpeakerDelayIn": {
+        "properties": {
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "microphone_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Microphone Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "microphone_id"
+        ],
+        "title": "SpeakerDelayIn",
+        "type": "object"
+      },
+      "SpeakerDelayOut": {
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "delay_ms": {
+            "title": "Delay Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "delay_ms",
+          "confidence"
+        ],
+        "title": "SpeakerDelayOut",
+        "type": "object"
+      },
       "StartupProgress": {
         "additionalProperties": true,
         "properties": {
@@ -14061,6 +14142,53 @@
         ]
       }
     },
+    "/api/v1/calibration/microphones": {
+      "get": {
+        "operationId": "microphones_api_v1_calibration_microphones_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HostMicrophoneOut"
+                  },
+                  "title": "Response Microphones Api V1 Calibration Microphones Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "List host microphone inputs",
+        "tags": [
+          "calibration"
+        ]
+      }
+    },
     "/api/v1/calibration/play": {
       "post": {
         "operationId": "play_api_v1_calibration_play_post",
@@ -14261,6 +14389,59 @@
           }
         },
         "summary": "Upload a recording",
+        "tags": [
+          "calibration"
+        ]
+      }
+    },
+    "/api/v1/calibration/speaker-delay": {
+      "post": {
+        "operationId": "speaker_delay_api_v1_calibration_speaker_delay_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeakerDelayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeakerDelayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "Measure a speaker's acoustic delay",
         "tags": [
           "calibration"
         ]
